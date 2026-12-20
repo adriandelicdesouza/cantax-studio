@@ -14,26 +14,89 @@ import type {
   TaxpayerInput,
   TaxpayerReturnResult,
 } from '../engine';
+import craFormCoordsRaw from './craFormCoords.json';
 
-const PAGE_W = 612; // US Letter 8.5in * 72
-const PAGE_H = 792; // US Letter 11in * 72
-const MARGIN_X = 40;
-const MARGIN_TOP = 42;
-const MARGIN_BOTTOM = 44;
-const CONTENT_W = PAGE_W - MARGIN_X * 2;
+interface PointCoord {
+  x: number;
+  y: number;
+}
 
+interface LineCoord {
+  p: number;
+  x: number;
+  y: number;
+}
+
+interface FormIdCoords {
+  firstName: PointCoord | null;
+  lastName: PointCoord | null;
+  dob: PointCoord | null;
+  province: PointCoord | null;
+  spouseFirstName: PointCoord | null;
+  spouseNetIncome: PointCoord | null;
+  marital: Record<string, PointCoord>;
+}
+
+interface FormCoordEntry {
+  pages: number;
+  lines: Record<string, LineCoord>;
+  extra: {
+    id?: FormIdCoords;
+    surtaxTotal?: LineCoord;
+    dividendTaxCredit?: LineCoord;
+    taxReduction?: LineCoord;
+    healthPremium?: LineCoord;
+    totalOntarioTax?: LineCoord;
+  };
+}
+
+const CRA_COORDS = craFormCoordsRaw as Record<string, FormCoordEntry>;
+
+export type OfficialCraFormId = '5006-r' | '5005-r' | '5006-c' | 'rc381';
+export type CraPdfLoader = (formId: OfficialCraFormId, packageYear: 2023 | 2024 | 2025) => Promise<Uint8Array>;
+
+export function resolveOfficialCraPackageYear(taxYear: TaxYear): 2023 | 2024 | 2025 {
+  // CRA publishes 2023, 2024, and 2025 official T1 packages; 2026 uses latest 2025 package
+  return taxYear === 2026 ? 2025 : taxYear;
+}
+
+export function getOfficialCraFormUrl(
+  formId: OfficialCraFormId,
+  packageYear: 2023 | 2024 | 2025
+): string {
+  const yy = String(packageYear).slice(2);
+  return `/forms/cra/${formId}-${yy}e.pdf`;
+}
+
+export async function defaultBrowserCraLoader(
+  formId: OfficialCraFormId,
+  packageYear: 2023 | 2024 | 2025
+): Promise<Uint8Array> {
+  const url = getOfficialCraFormUrl(formId, packageYear);
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Could not load official CRA form ${url} (HTTP ${res.status})`);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+const COLOR_STAMP_INK = rgb(0.06, 0.16, 0.45);
 const COLOR_CRA_NAVY = rgb(0.11, 0.17, 0.29);
-const COLOR_CRA_RED = rgb(0.75, 0.14, 0.18);
 const COLOR_RQ_BLUE = rgb(0.05, 0.31, 0.56);
-const COLOR_ON_TEAL = rgb(0.06, 0.37, 0.36);
 const COLOR_SLATE_900 = rgb(0.07, 0.1, 0.16);
 const COLOR_SLATE_600 = rgb(0.35, 0.4, 0.49);
 const COLOR_SLATE_200 = rgb(0.86, 0.89, 0.93);
 const COLOR_SLATE_100 = rgb(0.95, 0.96, 0.98);
 const COLOR_WHITE = rgb(1, 1, 1);
 
+const PAGE_W = 612;
+const PAGE_H = 792;
+const MARGIN_X = 40;
+const MARGIN_TOP = 42;
+const MARGIN_BOTTOM = 44;
+const CONTENT_W = PAGE_W - MARGIN_X * 2;
+
 function sanitizePdfText(text: string): string {
-  // Standard Helvetica / WinAnsi encoding safe substitutions
   return text
     .replace(/↔/g, '<->')
     .replace(/→/g, '->')
@@ -54,6 +117,355 @@ function fmtAmount(n: number): string {
   });
 }
 
+function splitDollarsCents(amount: number): { dollars: string; cents: string } {
+  const fixed = Math.abs(Number.isFinite(amount) ? amount : 0).toFixed(2);
+  const [d, c] = fixed.split('.');
+  const formattedDollars = Number(d).toLocaleString('en-CA');
+  return {
+    dollars: amount < 0 ? `-${formattedDollars}` : formattedDollars,
+    cents: c,
+  };
+}
+
+/**
+ * Stamp a monetary value into an official CRA 5-digit line box:
+ * CRA line code sits at `x` (width ~23pt); Dollars box is `[x + 37, x + 87]`,
+ * vertical divider at `x + 89`, Cents box is `[x + 90, x + 106]`.
+ */
+function stampCraDollarCents(
+  page: PDFPage,
+  font: PDFFont,
+  coord: { x: number; y: number },
+  amount: number
+): void {
+  const { dollars, cents } = splitDollarsCents(amount);
+  const size = 8.5;
+  const dollarsWidth = font.widthOfTextAtSize(dollars, size);
+  const dollarsRightEdge = coord.x + 86.5;
+  const dollarsX = Math.max(coord.x + 36, dollarsRightEdge - dollarsWidth);
+
+  page.drawText(dollars, {
+    x: dollarsX,
+    y: coord.y + 0.5,
+    size,
+    font,
+    color: COLOR_STAMP_INK,
+  });
+
+  const centsWidth = font.widthOfTextAtSize(cents, size);
+  const centsCenterX = coord.x + 98 - centsWidth / 2;
+  page.drawText(cents, {
+    x: centsCenterX,
+    y: coord.y + 0.5,
+    size,
+    font,
+    color: COLOR_STAMP_INK,
+  });
+}
+
+function splitName(fullName: string): { first: string; last: string } {
+  const trimmed = fullName.trim();
+  if (!trimmed) return { first: '', last: '' };
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 1) return { first: parts[0], last: '' };
+  return {
+    first: parts.slice(0, -1).join(' '),
+    last: parts[parts.length - 1],
+  };
+}
+
+function stampCraPage1Identity(
+  page: PDFPage,
+  fontBold: PDFFont,
+  idCoords: FormIdCoords,
+  taxYear: TaxYear,
+  packageYear: number,
+  taxpayer: TaxpayerInput,
+  spouse?: { name: string; netIncome: number } | null
+): void {
+  const { first, last } = splitName(taxpayer.name);
+
+  if (first && idCoords.firstName) {
+    page.drawText(sanitizePdfText(first.slice(0, 26)), {
+      x: idCoords.firstName.x + 2,
+      y: idCoords.firstName.y - 14,
+      size: 9.5,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  if (last && idCoords.lastName) {
+    page.drawText(sanitizePdfText(last.slice(0, 26)), {
+      x: idCoords.lastName.x + 2,
+      y: idCoords.lastName.y - 14,
+      size: 9.5,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  // Birth year into the 4 Year comb boxes under "Date of birth (Year Month Day)"
+  if (taxpayer.birthYear >= 1900 && idCoords.dob) {
+    const yrStr = String(taxpayer.birthYear);
+    const startX = idCoords.dob.x - 20;
+    const y = idCoords.dob.y - 25;
+    for (let i = 0; i < 4; i++) {
+      page.drawText(yrStr[i], {
+        x: startX + i * 11.8,
+        y,
+        size: 9.5,
+        font: fontBold,
+        color: COLOR_STAMP_INK,
+      });
+    }
+  }
+
+  // Marital status checkbox X
+  const maritalHit = idCoords.marital[taxpayer.maritalStatus];
+  if (maritalHit) {
+    page.drawText('X', {
+      x: maritalHit.x - 16.5,
+      y: maritalHit.y + 0.5,
+      size: 9.5,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  // Dec 31 province of residence
+  if (idCoords.province) {
+    const provName = taxpayer.residenceProvince === 'QC' ? 'Quebec' : 'Ontario';
+    page.drawText(provName, {
+      x: idCoords.province.x + 2,
+      y: idCoords.province.y - 15,
+      size: 9.5,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  // Coupled spouse info
+  if (spouse) {
+    if (spouse.name && idCoords.spouseFirstName) {
+      const spFirst = splitName(spouse.name).first || spouse.name;
+      page.drawText(sanitizePdfText(spFirst.slice(0, 24)), {
+        x: idCoords.spouseFirstName.x + 2,
+        y: idCoords.spouseFirstName.y - 14,
+        size: 9.5,
+        font: fontBold,
+        color: COLOR_STAMP_INK,
+      });
+    }
+    if (idCoords.spouseNetIncome) {
+      stampCraDollarCents(page, fontBold, idCoords.spouseNetIncome, spouse.netIncome);
+    }
+  }
+
+  // Transparent planning notice at top edge (especially if 2026 projected onto 2025 CRA form)
+  const note =
+    taxYear !== packageYear
+      ? `CanTax Studio (${taxYear} estimate populated on latest official ${packageYear} CRA package — Not NETFILE-certified)`
+      : `CanTax Studio (${taxYear} calculation populated on official CRA package — Estimation/Planning Copy)`;
+  page.drawText(sanitizePdfText(note), {
+    x: 28,
+    y: 778,
+    size: 7,
+    font: fontBold,
+    color: COLOR_STAMP_INK,
+  });
+}
+
+/**
+ * Load and populate the REAL official CRA T1 Return (5006-R Ontario or 5005-R Quebec)
+ * directly from the official canada.ca package PDFs.
+ */
+export async function generateCraT1Pdf(
+  taxYear: TaxYear,
+  taxpayer: TaxpayerInput,
+  result: TaxpayerReturnResult,
+  options?: {
+    loader?: CraPdfLoader;
+    spouse?: { name: string; netIncome: number } | null;
+  }
+): Promise<Uint8Array> {
+  const formId: OfficialCraFormId = taxpayer.residenceProvince === 'QC' ? '5005-r' : '5006-r';
+  const packageYear = resolveOfficialCraPackageYear(taxYear);
+  const loader = options?.loader ?? defaultBrowserCraLoader;
+  const rawBytes = await loader(formId, packageYear);
+
+  const doc = await PDFDocument.load(rawBytes);
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const pages = doc.getPages();
+  const coords = CRA_COORDS[`${formId}-${packageYear}`];
+
+  if (coords?.extra.id && pages[0]) {
+    stampCraPage1Identity(
+      pages[0],
+      fontBold,
+      coords.extra.id,
+      taxYear,
+      packageYear,
+      taxpayer,
+      options?.spouse
+    );
+  }
+
+  if (coords) {
+    for (const item of result.federal.lines) {
+      if (item.amount === 0) continue;
+      const loc = coords.lines[item.line];
+      if (!loc || !pages[loc.p]) continue;
+      stampCraDollarCents(pages[loc.p], fontBold, loc, item.amount);
+    }
+
+    // Also populate Line 23400 (Net income before adjustments) and Line 33500/33800 if present
+    const extras: [string, number][] = [
+      ['23400', result.federal.netIncomeLine23600],
+      ['33200', result.federal.medicalAmountLine33099],
+    ];
+    for (const [lineCode, amount] of extras) {
+      if (amount <= 0) continue;
+      const loc = coords.lines[lineCode];
+      if (loc && pages[loc.p]) {
+        stampCraDollarCents(pages[loc.p], fontBold, loc, amount);
+      }
+    }
+  }
+
+  return doc.save();
+}
+
+/**
+ * Load and populate the REAL official CRA Ontario Form ON428 (5006-C) PDF.
+ */
+export async function generateOntarioON428Pdf(
+  taxYear: TaxYear,
+  taxpayer: TaxpayerInput,
+  result: TaxpayerReturnResult,
+  options?: { loader?: CraPdfLoader }
+): Promise<Uint8Array> {
+  const packageYear = resolveOfficialCraPackageYear(taxYear);
+  const loader = options?.loader ?? defaultBrowserCraLoader;
+  const rawBytes = await loader('5006-c', packageYear);
+
+  const doc = await PDFDocument.load(rawBytes);
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const pages = doc.getPages();
+  const coords = CRA_COORDS[`5006-c-${packageYear}`];
+
+  if (pages[0]) {
+    const label = `CanTax Studio — ${taxpayer.name || 'Taxpayer'} (${taxYear} ON428 on official ${packageYear} CRA 5006-C)`;
+    pages[0].drawText(sanitizePdfText(label), {
+      x: 28,
+      y: 778,
+      size: 7,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  if (coords && result.ontario) {
+    for (const item of result.ontario.lines) {
+      if (item.amount === 0) continue;
+      const loc = coords.lines[item.line];
+      if (!loc || !pages[loc.p]) continue;
+      stampCraDollarCents(pages[loc.p], fontBold, loc, item.amount);
+    }
+
+    // Also stamp Part C summary rows (Surtax, Dividend Tax Credit, Tax Reduction, OHP, Line 42800)
+    const { extra } = coords;
+    const summaryStamps: [LineCoord | undefined, number][] = [
+      [extra.surtaxTotal, result.ontario.totalSurtax],
+      [extra.dividendTaxCredit, result.ontario.dividendTaxCredit],
+      [extra.taxReduction, result.ontario.taxReduction],
+      [extra.healthPremium, result.ontario.healthPremium],
+      [extra.totalOntarioTax, result.ontario.totalOntarioTax],
+    ];
+    for (const [loc, amount] of summaryStamps) {
+      if (loc && amount > 0 && pages[loc.p]) {
+        stampCraDollarCents(pages[loc.p], fontBold, loc, amount);
+      }
+    }
+  }
+
+  return doc.save();
+}
+
+/**
+ * Load and populate the REAL official CRA Form RC381 (CPP/QPP Inter-Provincial Calculation).
+ */
+export async function generateOfficialCraRc381Pdf(
+  taxYear: TaxYear,
+  taxpayer: TaxpayerInput,
+  result: TaxpayerReturnResult,
+  options?: { loader?: CraPdfLoader }
+): Promise<Uint8Array> {
+  const packageYear = resolveOfficialCraPackageYear(taxYear);
+  const loader = options?.loader ?? defaultBrowserCraLoader;
+  const rawBytes = await loader('rc381', packageYear);
+
+  const doc = await PDFDocument.load(rawBytes);
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const pages = doc.getPages();
+  const coords = CRA_COORDS[`rc381-${packageYear}`];
+  const cp = result.crossProvince;
+
+  if (pages[0]) {
+    const label = `CanTax Studio — ${taxpayer.name || 'Taxpayer'} (${taxYear} RC381 on official ${packageYear} CRA RC381)`;
+    pages[0].drawText(sanitizePdfText(label), {
+      x: 28,
+      y: 778,
+      size: 7,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  if (coords) {
+    const cppEarnings = taxpayer.t4Slips
+      .filter((s) => s.provinceOfEmployment !== 'QC')
+      .reduce(
+        (sum, s) =>
+          sum + (s.box26_cppQppPensionableEarnings > 0 ? s.box26_cppQppPensionableEarnings : s.box14_employmentIncome),
+        0
+      );
+    const qppEarnings = taxpayer.t4Slips
+      .filter((s) => s.provinceOfEmployment === 'QC')
+      .reduce(
+        (sum, s) =>
+          sum + (s.box26_cppQppPensionableEarnings > 0 ? s.box26_cppQppPensionableEarnings : s.box14_employmentIncome),
+        0
+      );
+
+    const rcLines: [string, number][] = [
+      ['50339', cppEarnings],
+      ['50329', qppEarnings],
+      ['50340', cp.cpp1Paid],
+      ['50341', cp.cpp2Paid],
+      ['50330', cp.qpp1Paid],
+      ['50331', cp.qpp2Paid],
+    ];
+
+    for (const [code, amount] of rcLines) {
+      if (amount <= 0) continue;
+      const loc = coords.lines[code];
+      if (loc && pages[loc.p]) {
+        stampCraDollarCents(pages[loc.p], fontBold, loc, amount);
+      }
+    }
+  }
+
+  return doc.save();
+}
+
+// ============================================================================
+// Revenu Québec TP-1.D-V & Schedule R Fillable Form Writer
+// (Revenu Québec gates automated PDF fetching behind Cloudflare, so we generate
+// a crisp official-line fillable TP-1.D-V / Schedule R PDF and also let users
+// drop their own downloaded TP-1.D-V PDF to auto-fill its AcroForm fields.)
+// ============================================================================
+
 interface FormSection {
   title: string;
   rows: {
@@ -62,7 +474,6 @@ interface FormSection {
     amount: number;
     fieldName: string;
     isBold?: boolean;
-    note?: string;
   }[];
 }
 
@@ -119,7 +530,6 @@ class OfficialFormWriter {
     if (isFirstOfForm) {
       this.drawFormHeader(spec);
     } else {
-      // Compact continuation header
       this.page.drawRectangle({
         x: MARGIN_X,
         y: this.y - 20,
@@ -128,7 +538,7 @@ class OfficialFormWriter {
         color: spec.headerBg,
       });
       this.page.drawText(
-        sanitizePdfText(`${spec.agency} — ${spec.formCode}: ${spec.title} (${spec.taxYear}) — Continued`),
+        sanitizePdfText(`${spec.agency} - ${spec.formCode}: ${spec.title} (${spec.taxYear}) - Continued`),
         {
           x: MARGIN_X + 8,
           y: this.y - 14,
@@ -150,7 +560,6 @@ class OfficialFormWriter {
       height: bannerH,
       color: spec.headerBg,
     });
-    // Accent bar
     this.page.drawRectangle({
       x: MARGIN_X,
       y: this.y - bannerH,
@@ -166,7 +575,6 @@ class OfficialFormWriter {
       font: this.fontBold,
       color: rgb(0.82, 0.87, 0.95),
     });
-
     this.page.drawText(sanitizePdfText(spec.title), {
       x: MARGIN_X + 14,
       y: this.y - 32,
@@ -174,7 +582,6 @@ class OfficialFormWriter {
       font: this.fontBold,
       color: COLOR_WHITE,
     });
-
     this.page.drawText(sanitizePdfText(spec.subtitle), {
       x: MARGIN_X + 14,
       y: this.y - 46,
@@ -183,7 +590,6 @@ class OfficialFormWriter {
       color: rgb(0.86, 0.9, 0.96),
     });
 
-    // Right badge: Form Code + Year
     const badgeW = 112;
     const badgeX = MARGIN_X + CONTENT_W - badgeW - 10;
     this.page.drawRectangle({
@@ -210,7 +616,6 @@ class OfficialFormWriter {
 
     this.y -= bannerH + 8;
 
-    // Identification bar
     const idH = 32;
     this.page.drawRectangle({
       x: MARGIN_X,
@@ -266,12 +671,13 @@ class OfficialFormWriter {
       const headerH = 19;
       const sectionHeight = headerH + section.rows.length * rowHeight + 10;
 
-      // Never separate a section table across pages if it fits on a single page
-      if (this.y - sectionHeight < MARGIN_BOTTOM && sectionHeight < PAGE_H - MARGIN_TOP - MARGIN_BOTTOM - 40) {
+      if (
+        this.y - sectionHeight < MARGIN_BOTTOM &&
+        sectionHeight < PAGE_H - MARGIN_TOP - MARGIN_BOTTOM - 40
+      ) {
         this.startNewPage(spec, false);
       }
 
-      // Section Header
       if (this.y - headerH - rowHeight < MARGIN_BOTTOM) {
         this.startNewPage(spec, false);
       }
@@ -334,7 +740,6 @@ class OfficialFormWriter {
           });
         }
 
-        // Bottom hairline
         this.page.drawLine({
           start: { x: MARGIN_X, y: rowBottom },
           end: { x: MARGIN_X + CONTENT_W, y: rowBottom },
@@ -342,7 +747,6 @@ class OfficialFormWriter {
           color: row.isBold ? rgb(0.65, 0.7, 0.78) : COLOR_SLATE_200,
         });
 
-        // Label (truncated cleanly if long)
         const maxLabelChars = 64;
         const rawLabel = sanitizePdfText(row.label);
         const label =
@@ -358,7 +762,6 @@ class OfficialFormWriter {
           color: COLOR_SLATE_900,
         });
 
-        // Official Line Number Box
         const lineBoxX = MARGIN_X + CONTENT_W - 160;
         this.page.drawRectangle({
           x: lineBoxX,
@@ -377,7 +780,6 @@ class OfficialFormWriter {
           color: row.isBold ? COLOR_WHITE : COLOR_SLATE_900,
         });
 
-        // Fillable AcroForm Text Field for Amount
         const fieldX = MARGIN_X + CONTENT_W - 108;
         const fieldW = 104;
         const fieldName = this.uniqueFieldName(row.fieldName);
@@ -439,17 +841,6 @@ class OfficialFormWriter {
 }
 
 const SUMMARY_LINES = new Set([
-  '15000',
-  '23600',
-  '26000',
-  '35000',
-  '42900',
-  '42000',
-  '42800',
-  '43500',
-  '48200',
-  '48400',
-  '48500',
   '199',
   '275',
   '299',
@@ -457,9 +848,6 @@ const SUMMARY_LINES = new Set([
   '450',
   '474',
   '479',
-  '61500',
-  'Surtax',
-  'OHP',
 ]);
 
 function groupLinesToSections(lines: LineItem[], prefix: string): FormSection[] {
@@ -476,57 +864,18 @@ function groupLinesToSections(lines: LineItem[], prefix: string): FormSection[] 
       amount: item.amount,
       fieldName: `${prefix}_Line_${item.line}`,
       isBold: SUMMARY_LINES.has(item.line),
-      note: item.note,
     });
   }
   return Array.from(map.values());
 }
 
-function buildCraT1Spec(
+export async function generateQuebecTP1Pdf(
   taxYear: TaxYear,
   taxpayer: TaxpayerInput,
   result: TaxpayerReturnResult
-): FormSpec {
-  const isQC = taxpayer.residenceProvince === 'QC';
-  return {
-    agency: 'Canada Revenue Agency (CRA)',
-    formCode: isQC ? '5005-R (T1 QC)' : '5006-R (T1 ON)',
-    title: 'T1 Income Tax and Benefit Return',
-    subtitle: isQC
-      ? 'Federal T1 General for Quebec Residents (includes 16.5% Quebec Abatement & Line 43800)'
-      : 'Federal T1 General for Ontario Residents (harmonized with Form ON428 Line 42800)',
-    accentColor: COLOR_CRA_RED,
-    headerBg: COLOR_CRA_NAVY,
-    taxYear,
-    taxpayer,
-    sections: groupLinesToSections(result.federal.lines, 'T1'),
-  };
-}
-
-function buildOntarioON428Spec(
-  taxYear: TaxYear,
-  taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
-): FormSpec {
-  return {
-    agency: 'Canada Revenue Agency · Province of Ontario',
-    formCode: 'ON428 (5006-C)',
-    title: 'Ontario Tax (Form ON428)',
-    subtitle: 'Ontario Brackets, Non-Refundable Credits, 2-Tier Surtax, Reduction & OHP',
-    accentColor: COLOR_ON_TEAL,
-    headerBg: COLOR_CRA_NAVY,
-    taxYear,
-    taxpayer,
-    sections: result.ontario ? groupLinesToSections(result.ontario.lines, 'ON428') : [],
-  };
-}
-
-function buildQuebecTP1Spec(
-  taxYear: TaxYear,
-  taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
-): FormSpec {
-  return {
+): Promise<Uint8Array> {
+  const writer = await OfficialFormWriter.create();
+  writer.addForm({
     agency: 'Revenu Québec',
     formCode: 'TP-1.D-V',
     title: 'Income Tax Return (Revenu Québec TP-1)',
@@ -536,119 +885,85 @@ function buildQuebecTP1Spec(
     taxYear,
     taxpayer,
     sections: result.quebec ? groupLinesToSections(result.quebec.lines, 'TP1') : [],
-  };
-}
-
-function buildCrossProvinceSpec(
-  taxYear: TaxYear,
-  taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
-): FormSpec {
-  const cp = result.crossProvince;
-  const sections: FormSection[] = [
-    {
-      title: 'CRA Form RC381 — Inter-Provincial CPP & QPP Reconciliation',
-      rows: [
-        { line: 'Earn', label: 'Total CPP/QPP pensionable earnings (all T4/RL-1 slips)', amount: cp.totalPensionableEarnings, fieldName: 'RC381_PensionableEarnings' },
-        { line: 'CPP1', label: 'CPP Tier 1 contributions paid (Box 16)', amount: cp.cpp1Paid, fieldName: 'RC381_CPP1Paid' },
-        { line: 'CPP2', label: 'CPP2 contributions paid (Box 16A)', amount: cp.cpp2Paid, fieldName: 'RC381_CPP2Paid' },
-        { line: 'QPP1', label: 'QPP Tier 1 contributions paid (Box 17 / RL-1 Box B.A)', amount: cp.qpp1Paid, fieldName: 'RC381_QPP1Paid' },
-        { line: 'QPP2', label: 'QPP2 contributions paid (Box 17A / RL-1 Box B.B)', amount: cp.qpp2Paid, fieldName: 'RC381_QPP2Paid' },
-        { line: '30800', label: 'Allowable base CPP/QPP credit (CRA Line 30800)', amount: cp.allowableTier1Base, fieldName: 'RC381_Line_30800', isBold: true },
-        { line: '22215', label: 'Enhanced CPP/QPP deduction (CRA Line 22215 / TP-1 Line 248)', amount: cp.totalEnhancedDeduction, fieldName: 'RC381_Line_22215', isBold: true },
-        { line: '44800', label: 'CPP/QPP overpayment refund (CRA Line 44800)', amount: cp.cppQppOverpayment, fieldName: 'RC381_Line_44800', isBold: true },
-      ],
-    },
-    {
-      title: 'EI Overpayment & Revenu Québec Schedule R (QPIP)',
-      rows: [
-        { line: 'EIPd', label: 'Total EI premiums paid (Box 18 / RL-1 Box C)', amount: cp.totalEiPaid, fieldName: 'EI_TotalPaid' },
-        { line: 'EIReq', label: `Required EI premiums (${taxpayer.residenceProvince} resident rate)`, amount: cp.requiredEi, fieldName: 'EI_Required' },
-        { line: '45000', label: 'EI overpayment refund (CRA Line 45000)', amount: cp.eiOverpayment, fieldName: 'EI_Line_45000', isBold: true },
-        { line: 'QPIPPd', label: 'QPIP premiums paid on slips (Box 55 / RL-1 Box H)', amount: cp.qpipPaidOnSlips, fieldName: 'SchR_QpipPaid' },
-        { line: '439', label: 'Schedule R QPIP premium payable (TP-1 Line 439)', amount: cp.scheduleRQpipPayable, fieldName: 'SchR_Line_439', isBold: true },
-        { line: '31205', label: 'Allowable QPIP non-refundable credit (CRA Line 31205)', amount: cp.allowableQpipCredit, fieldName: 'SchR_Line_31205', isBold: true },
-      ],
-    },
-    {
-      title: 'Inter-Provincial Tax Withholdings, Line 43800 <-> TP-1 Line 454 & RL-1 Boxes E / J',
-      rows: [
-        { line: 'Box22', label: 'Federal Box 22 income tax deducted (all slips)', amount: cp.federalBox22TaxWithheld, fieldName: 'CP_Box22Total' },
-        { line: 'OutQC', label: 'Out-of-province Box 22 tax withheld (45% cap base)', amount: cp.outOfProvinceTaxWithheld, fieldName: 'CP_OutOfProvinceBox22' },
-        { line: 'BoxE', label: 'RL-1 Box E Quebec income tax deducted', amount: cp.rl1BoxEQuebecTaxWithheld, fieldName: 'CP_RL1BoxE' },
-        { line: 'BoxJ', label: 'RL-1 Box J private health benefit (TP-1 Line 101 only)', amount: cp.rl1BoxJPrivateHealthBenefit, fieldName: 'CP_RL1BoxJ' },
-        { line: '43700', label: 'CRA Line 43700 total income tax deducted', amount: cp.craLine43700TaxDeducted, fieldName: 'CP_Line_43700', isBold: true },
-        { line: '43800', label: 'Tax transfer CRA Line 43800 <-> Revenu Québec TP-1 Line 454', amount: cp.actualLine43800Transfer, fieldName: 'CP_Line_43800', isBold: true },
-      ],
-    },
-  ];
-
-  return {
-    agency: 'CRA Form RC381 & Revenu Québec Schedule R',
-    formCode: 'RC381 / Sch. R',
-    title: 'ON <-> QC Cross-Province Reconciliation Schedules',
-    subtitle: `Scenario: ${cp.scenario} · Agencies: ${cp.agenciesToFile.join(' + ')}`,
-    accentColor: rgb(0.85, 0.47, 0.02),
-    headerBg: COLOR_CRA_NAVY,
-    taxYear,
-    taxpayer,
-    sections,
-  };
-}
-
-export async function generateCraT1Pdf(
-  taxYear: TaxYear,
-  taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
-): Promise<Uint8Array> {
-  const writer = await OfficialFormWriter.create();
-  writer.addForm(buildCraT1Spec(taxYear, taxpayer, result));
-  return writer.finalize();
-}
-
-export async function generateOntarioON428Pdf(
-  taxYear: TaxYear,
-  taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
-): Promise<Uint8Array> {
-  const writer = await OfficialFormWriter.create();
-  writer.addForm(buildOntarioON428Spec(taxYear, taxpayer, result));
-  return writer.finalize();
-}
-
-export async function generateQuebecTP1Pdf(
-  taxYear: TaxYear,
-  taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
-): Promise<Uint8Array> {
-  const writer = await OfficialFormWriter.create();
-  writer.addForm(buildQuebecTP1Spec(taxYear, taxpayer, result));
+  });
   return writer.finalize();
 }
 
 export async function generateCrossProvinceSchedulesPdf(
   taxYear: TaxYear,
   taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
+  result: TaxpayerReturnResult,
+  options?: { loader?: CraPdfLoader }
 ): Promise<Uint8Array> {
-  const writer = await OfficialFormWriter.create();
-  writer.addForm(buildCrossProvinceSpec(taxYear, taxpayer, result));
-  return writer.finalize();
+  // Combine official CRA RC381 PDF with Revenu Québec Schedule R / Line 43800 reconciliation summary
+  const rc381Bytes = await generateOfficialCraRc381Pdf(taxYear, taxpayer, result, options);
+  const cp = result.crossProvince;
+
+  const summaryWriter = await OfficialFormWriter.create();
+  summaryWriter.addForm({
+    agency: 'Revenu Québec Schedule R & CRA Cross-Province Summary',
+    formCode: 'Schedule R / 43800',
+    title: 'ON <-> QC Cross-Province Reconciliation Summary',
+    subtitle: `Scenario: ${cp.scenario} · Agencies: ${cp.agenciesToFile.join(' + ')}`,
+    accentColor: rgb(0.85, 0.47, 0.02),
+    headerBg: COLOR_CRA_NAVY,
+    taxYear,
+    taxpayer,
+    sections: [
+      {
+        title: 'Form RC381 CPP/QPP & EI Summary',
+        rows: [
+          { line: '30800', label: 'Allowable base CPP/QPP credit (CRA Line 30800)', amount: cp.allowableTier1Base, fieldName: 'RC381_Line_30800', isBold: true },
+          { line: '22215', label: 'Enhanced CPP/QPP deduction (CRA 22215 / TP-1 248)', amount: cp.totalEnhancedDeduction, fieldName: 'RC381_Line_22215', isBold: true },
+          { line: '44800', label: 'CPP/QPP overpayment refund (CRA Line 44800)', amount: cp.cppQppOverpayment, fieldName: 'RC381_Line_44800', isBold: true },
+          { line: '45000', label: 'EI overpayment refund (CRA Line 45000)', amount: cp.eiOverpayment, fieldName: 'EI_Line_45000', isBold: true },
+        ],
+      },
+      {
+        title: 'Revenu Québec Schedule R (QPIP) & CRA Line 43800 <-> TP-1 Line 454',
+        rows: [
+          { line: '439', label: 'Schedule R QPIP premium payable (TP-1 Line 439)', amount: cp.scheduleRQpipPayable, fieldName: 'SchR_Line_439', isBold: true },
+          { line: '31205', label: 'Allowable QPIP credit (CRA Line 31205)', amount: cp.allowableQpipCredit, fieldName: 'SchR_Line_31205', isBold: true },
+          { line: '43700', label: 'CRA Line 43700 total income tax deducted', amount: cp.craLine43700TaxDeducted, fieldName: 'CP_Line_43700', isBold: true },
+          { line: '43800', label: 'Tax transfer CRA Line 43800 <-> TP-1 Line 454', amount: cp.actualLine43800Transfer, fieldName: 'CP_Line_43800', isBold: true },
+        ],
+      },
+    ],
+  });
+  const summaryBytes = await summaryWriter.finalize();
+
+  const merged = await PDFDocument.create();
+  for (const partBytes of [summaryBytes, rc381Bytes]) {
+    const src = await PDFDocument.load(partBytes);
+    const copied = await merged.copyPages(src, src.getPageIndices());
+    for (const p of copied) merged.addPage(p);
+  }
+  return merged.save();
 }
 
+/**
+ * Assemble the complete multi-form official filing package PDF:
+ * - ON resident: Official CRA 5006-R + Official CRA ON428 (5006-C) [+ Official CRA RC381 if cross-province]
+ * - QC resident: Official CRA 5005-R + Revenu Québec TP-1.D-V [+ Schedule R & Official CRA RC381 if cross-province]
+ */
 export async function generateCompleteFilingPackagePdf(
   taxYear: TaxYear,
   taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
+  result: TaxpayerReturnResult,
+  options?: {
+    loader?: CraPdfLoader;
+    spouse?: { name: string; netIncome: number } | null;
+  }
 ): Promise<Uint8Array> {
-  const writer = await OfficialFormWriter.create();
-  writer.addForm(buildCraT1Spec(taxYear, taxpayer, result));
+  const parts: Uint8Array[] = [];
+
+  parts.push(await generateCraT1Pdf(taxYear, taxpayer, result, options));
 
   if (result.ontario) {
-    writer.addForm(buildOntarioON428Spec(taxYear, taxpayer, result));
+    parts.push(await generateOntarioON428Pdf(taxYear, taxpayer, result, options));
   }
   if (result.quebec) {
-    writer.addForm(buildQuebecTP1Spec(taxYear, taxpayer, result));
+    parts.push(await generateQuebecTP1Pdf(taxYear, taxpayer, result));
   }
   if (
     result.crossProvince.hasOutOfProvinceEmployment ||
@@ -656,10 +971,16 @@ export async function generateCompleteFilingPackagePdf(
     result.crossProvince.eiOverpayment > 0 ||
     result.crossProvince.scheduleRQpipPayable > 0
   ) {
-    writer.addForm(buildCrossProvinceSpec(taxYear, taxpayer, result));
+    parts.push(await generateCrossProvinceSchedulesPdf(taxYear, taxpayer, result, options));
   }
 
-  return writer.finalize();
+  const merged = await PDFDocument.create();
+  for (const partBytes of parts) {
+    const src = await PDFDocument.load(partBytes);
+    const copied = await merged.copyPages(src, src.getPageIndices());
+    for (const p of copied) merged.addPage(p);
+  }
+  return merged.save();
 }
 
 export interface OfficialTemplateFillResult {
@@ -669,10 +990,6 @@ export interface OfficialTemplateFillResult {
   matchedFields: { fieldName: string; line: string; value: string }[];
 }
 
-/**
- * Auto-fill an official blank CRA (5006-R, 5005-R, ON428, RC381) or Revenu Québec (TP-1.D-V)
- * fillable AcroForm PDF by matching standard CRA 5-digit and Revenu Québec 3-digit line numbers.
- */
 export async function fillOfficialGovernmentPdfTemplate(
   templateBytes: Uint8Array | ArrayBuffer,
   taxYear: TaxYear,
@@ -683,7 +1000,6 @@ export async function fillOfficialGovernmentPdfTemplate(
   const form = pdfDoc.getForm();
   const fields = form.getFields();
 
-  // Build line-code -> formatted value lookup maps
   const craMap = new Map<string, string>();
   for (const item of result.federal.lines) {
     if (/^\d{5}$/.test(item.line)) {
@@ -707,12 +1023,14 @@ export async function fillOfficialGovernmentPdfTemplate(
     }
   }
 
-  // Detect whether template is CRA or Revenu Québec based on field names
   let craHints = 0;
   let rqHints = 0;
   for (const f of fields) {
     const n = f.getName();
-    if (/\b(?:10100|15000|23600|26000|30000|42000|43500|48400|58040|61500)\b/.test(n) || /T1|ON428|RC381/i.test(n)) {
+    if (
+      /\b(?:10100|15000|23600|26000|30000|42000|43500|48400|58040|61500)\b/.test(n) ||
+      /T1|ON428|RC381/i.test(n)
+    ) {
       craHints++;
     }
     if (/(?:TP1|Ligne|L)(?:[_\s-]?)(?:101|199|275|299|350|401|450|454|474|479)\b/i.test(n)) {
@@ -735,7 +1053,6 @@ export async function fillOfficialGovernmentPdfTemplate(
     if (!(field instanceof PDFTextField)) continue;
     const name = field.getName();
 
-    // Check taxpayer identification fields
     if (/^(?:taxpayer[_ ]?)?(?:full[_ ]?)?name$/i.test(name) && taxpayer.name) {
       field.setText(taxpayer.name);
       matchedFields.push({ fieldName: name, line: 'ID', value: taxpayer.name });
@@ -747,7 +1064,6 @@ export async function fillOfficialGovernmentPdfTemplate(
       continue;
     }
 
-    // 1. Try 5-digit CRA / ON428 line codes
     const m5 = name.match(/(?:^|[^0-9])(\d{5})(?:$|[^0-9])/);
     if (m5 && craMap.has(m5[1])) {
       const val = craMap.get(m5[1])!;
@@ -756,9 +1072,9 @@ export async function fillOfficialGovernmentPdfTemplate(
       continue;
     }
 
-    // 2. Try 3-digit Revenu Québec TP-1 line codes (only when RQ template or TP1-prefixed)
     if (detectedAgency !== 'CRA' || /tp1|rq|ligne|schr/i.test(name)) {
-      const m3 = name.match(/(?:line|ligne|tp1|schr|l)[_\s.-]*(\d{3})(?:$|[^0-9])/i) ??
+      const m3 =
+        name.match(/(?:line|ligne|tp1|schr|l)[_\s.-]*(\d{3})(?:$|[^0-9])/i) ??
         name.match(/^(\d{3})$/);
       if (m3 && rqMap.has(m3[1])) {
         const val = rqMap.get(m3[1])!;
@@ -772,7 +1088,7 @@ export async function fillOfficialGovernmentPdfTemplate(
     const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
     form.updateFieldAppearances(helvetica);
   } catch {
-    // Some encrypted/XFA-hybrid government PDFs don't allow font re-appearance
+    // Ignore non-standard font appearance errors
   }
 
   const pdfBytes = await pdfDoc.save();

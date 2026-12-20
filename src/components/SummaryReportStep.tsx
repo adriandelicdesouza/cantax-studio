@@ -170,17 +170,32 @@ export function SummaryReportStep({
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'taxpayer';
 
+  const spouseMeta =
+    household.filingMode === 'coupled'
+      ? {
+          name: who === 'primary' ? household.spouse.name : household.primary.name,
+          netIncome:
+            who === 'primary'
+              ? (result.spouse?.netIncome ?? 0)
+              : result.primary.netIncome,
+        }
+      : null;
+
   const handleGeneratePdf = async (
     kind: 'package' | 't1' | 'on428' | 'tp1' | 'cross'
   ) => {
     setPdfBusy(kind);
     try {
       if (kind === 'package') {
-        const bytes = await generateCompleteFilingPackagePdf(result.taxYear, tpInput, tpRes);
-        downloadPdfBytes(bytes, `cantax-${result.taxYear}-${safeName}-filing-package.pdf`);
+        const bytes = await generateCompleteFilingPackagePdf(result.taxYear, tpInput, tpRes, {
+          spouse: spouseMeta,
+        });
+        downloadPdfBytes(bytes, `cantax-${result.taxYear}-${safeName}-official-cra-rq-package.pdf`);
       } else if (kind === 't1') {
         const formCode = tpRes.residenceProvince === 'QC' ? '5005-R' : '5006-R';
-        const bytes = await generateCraT1Pdf(result.taxYear, tpInput, tpRes);
+        const bytes = await generateCraT1Pdf(result.taxYear, tpInput, tpRes, {
+          spouse: spouseMeta,
+        });
         downloadPdfBytes(bytes, `CRA-T1-${formCode}-${result.taxYear}-${safeName}.pdf`);
       } else if (kind === 'on428') {
         const bytes = await generateOntarioON428Pdf(result.taxYear, tpInput, tpRes);
@@ -190,7 +205,7 @@ export function SummaryReportStep({
         downloadPdfBytes(bytes, `RevenuQuebec-TP1-${result.taxYear}-${safeName}.pdf`);
       } else if (kind === 'cross') {
         const bytes = await generateCrossProvinceSchedulesPdf(result.taxYear, tpInput, tpRes);
-        downloadPdfBytes(bytes, `RC381-ScheduleR-${result.taxYear}-${safeName}.pdf`);
+        downloadPdfBytes(bytes, `CRA-RC381-ScheduleR-${result.taxYear}-${safeName}.pdf`);
       }
     } finally {
       setPdfBusy(null);
@@ -288,12 +303,14 @@ export function SummaryReportStep({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">
-              Export Directly to CRA &amp; Revenu Québec Fillable PDF Formats
+              Export Directly into Official CRA &amp; Revenu Québec PDF Packages
             </h3>
             <p className="mt-0.5 text-xs text-slate-600">
-              Generates official-line interactive AcroForm PDFs locally for{' '}
-              <strong>{tpInput.name || (who === 'primary' ? 'Primary' : 'Spouse')}</strong> (
-              {tpRes.residenceProvince} · {result.taxYear}).
+              Populates the official <strong>canada.ca</strong> CRA PDFs (
+              {tpRes.residenceProvince === 'QC' ? '5005-R' : '5006-R + ON428 5006-C'} &amp; RC381
+              {result.taxYear === 2026 ? ', using latest 2025 CRA form' : `, ${result.taxYear} package`}
+              ){tpRes.quebec ? ' + Revenu Québec TP-1.D-V & Schedule R' : ''} locally for{' '}
+              <strong>{tpInput.name || (who === 'primary' ? 'Primary' : 'Spouse')}</strong>.
             </p>
           </div>
 
