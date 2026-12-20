@@ -3,6 +3,7 @@ import {
   Calculator,
   Download,
   Printer,
+  RotateCcw,
   ShieldCheck,
   Upload,
   User,
@@ -16,6 +17,7 @@ interface HeaderProps {
   onChangeTaxYear: (year: TaxYear) => void;
   onChangeFilingMode: (mode: 'individual' | 'coupled') => void;
   onSelectPreset: (presetId: string) => void;
+  onResetBlank: () => void;
   onExportJson: () => void;
   onImportJson: (raw: string) => void;
   onPrint: () => void;
@@ -27,6 +29,7 @@ export function Header({
   onChangeTaxYear,
   onChangeFilingMode,
   onSelectPreset,
+  onResetBlank,
   onExportJson,
   onImportJson,
   onPrint,
@@ -127,20 +130,34 @@ export function Header({
               aria-label="Load Demo Scenario"
               value={selectedPresetId}
               onChange={(e) => {
-                if (e.target.value) onSelectPreset(e.target.value);
+                if (e.target.value === 'blank') {
+                  onResetBlank();
+                } else if (e.target.value) {
+                  onSelectPreset(e.target.value);
+                }
               }}
               className="max-w-[210px] truncate rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
             >
+              <option value="blank">Blank Return</option>
               <option value="custom">Custom Return</option>
               {PRESETS.map((preset) => (
                 <option key={preset.id} value={preset.id}>
-                  Preset: {preset.shortLabel}
+                  Demo: {preset.shortLabel}
                 </option>
               ))}
             </select>
 
-            {/* Export / Import / Print */}
+            {/* Clear / Export / Import / Print */}
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onResetBlank}
+                title="Clear all fields to a blank return"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Clear</span>
+              </button>
               <button
                 type="button"
                 onClick={onExportJson}

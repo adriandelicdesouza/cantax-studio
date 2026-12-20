@@ -18,8 +18,11 @@ function evaluateCore(
   const { taxYear, filingMode, primary, spouse, optimization } = input;
   const isCoupled = filingMode === 'coupled';
 
-  const primaryAge = Math.max(0, taxYear - primary.birthYear);
-  const spouseAge = Math.max(0, taxYear - spouse.birthYear);
+  const calcAge = (birthYear: number): number =>
+    birthYear >= 1900 && birthYear <= taxYear ? taxYear - birthYear : 0;
+
+  const primaryAge = calcAge(primary.birthYear);
+  const spouseAge = calcAge(spouse.birthYear);
 
   // Pension splitting (coupled, transferor age >= 65)
   let primarySplitIn = 0;

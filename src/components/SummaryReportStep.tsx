@@ -48,8 +48,8 @@ function LineTableCard({
   }, [filtered]);
 
   return (
-    <div className="print-clean-card print-break-avoid rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-      <div className="border-b border-slate-100 pb-3">
+    <div className="print-clean-card print-form-card rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="print-card-header border-b border-slate-100 pb-3">
         <h3 className="text-base font-bold text-slate-900">{title}</h3>
         <p className="text-xs text-slate-500">{subtitle}</p>
       </div>
@@ -59,19 +59,19 @@ function LineTableCard({
           No matching lines found for the current filter.
         </p>
       ) : (
-        <div className="mt-4 space-y-5">
+        <div className="mt-4 space-y-5 print:mt-3 print:space-y-3">
           {sections.map(([sectionName, items]) => {
             const sectionFinalLine = items[items.length - 1];
             return (
-              <div key={sectionName} className="print-break-avoid">
-                <div className="flex items-center justify-between rounded-t-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">
+              <div key={sectionName} className="print-table-group">
+                <div className="print-section-heading flex items-center justify-between rounded-t-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">
                   <span>{sectionName}</span>
                   <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
                     Key line ({sectionFinalLine.line}): {formatCurrency(sectionFinalLine.amount)}
                   </span>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="overflow-x-auto print:overflow-visible">
+                  <table className="print-data-table w-full text-left text-xs">
                     <tbody className="divide-y divide-slate-100">
                       {items.map((item, idx) => {
                         const isSummaryLine =
@@ -96,10 +96,10 @@ function LineTableCard({
                             key={`${item.line}-${idx}`}
                             className={isSummaryLine ? 'bg-slate-50/80 font-semibold' : ''}
                           >
-                            <td className="w-20 py-2 pr-2 font-mono text-[11px] text-slate-500">
+                            <td className="w-20 py-2 pr-2 font-mono text-[11px] text-slate-500 print:py-1">
                               {item.line}
                             </td>
-                            <td className="py-2 pr-3 text-slate-800">
+                            <td className="py-2 pr-3 text-slate-800 print:py-1">
                               <div>{item.label}</div>
                               {item.note && (
                                 <div className="text-[10px] font-normal text-amber-700">
@@ -107,7 +107,7 @@ function LineTableCard({
                                 </div>
                               )}
                             </td>
-                            <td className="w-32 py-2 text-right font-medium text-slate-900 tabular-nums">
+                            <td className="w-32 py-2 text-right font-medium text-slate-900 tabular-nums print:py-1">
                               {formatCurrency(item.amount)}
                             </td>
                           </tr>
@@ -142,18 +142,29 @@ export function SummaryReportStep({
   const tpRes = who === 'primary' ? result.primary : result.spouse!;
 
   return (
-    <div className="space-y-5">
-      {/* Print-only Header */}
-      <div className="print-only hidden border-b border-slate-300 pb-3">
-        <h1 className="text-lg font-bold">
-          CanTax Studio — {result.taxYear} Personal Income Tax Filing Summary
-        </h1>
-        <p className="text-xs text-slate-600">
-          Taxpayer: {tpInput.name || (who === 'primary' ? 'Primary' : 'Spouse')} · Dec 31
-          Residence: {tpRes.residenceProvince} · Filing Agencies:{' '}
-          {tpRes.crossProvince.agenciesToFile.join(' & ')}
-        </p>
-      </div>
+    <table className="print-frame-table w-full">
+      <thead className="print-frame-spacer hidden">
+        <tr>
+          <td>
+            <div className="h-[0.45in]" />
+          </td>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td className="print-frame-cell p-0">
+            <div className="space-y-5">
+              {/* Print-only Header */}
+              <div className="print-only print-card-header hidden border-b border-slate-300 pb-3">
+                <h1 className="text-lg font-bold">
+                  CanTax Studio — {result.taxYear} Personal Income Tax Filing Summary
+                </h1>
+                <p className="text-xs text-slate-600">
+                  Taxpayer: {tpInput.name || (who === 'primary' ? 'Primary' : 'Spouse')} · Dec 31
+                  Residence: {tpRes.residenceProvince} · Filing Agencies:{' '}
+                  {tpRes.crossProvince.agenciesToFile.join(' & ')}
+                </p>
+              </div>
 
       {/* Screen Header & Action Controls */}
       <div className="no-print flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -291,12 +302,23 @@ export function SummaryReportStep({
       )}
 
       {/* Explicit Print Disclaimer */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[11px] leading-relaxed text-slate-600">
+      <div className="print-table-group rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[11px] leading-relaxed text-slate-600">
         <strong>Disclaimer:</strong> CanTax Studio is a 100% client-side tax estimation and
         planning tool and is <strong>not</strong> CRA NETFILE or Revenu Québec NetFile certified
         tax filing software. Verify all official line entries against your CRA / Revenu Québec
         slips and certified filing software before submitting.
       </div>
-    </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+      <tfoot className="print-frame-spacer hidden">
+        <tr>
+          <td>
+            <div className="h-[0.45in]" />
+          </td>
+        </tr>
+      </tfoot>
+    </table>
   );
 }

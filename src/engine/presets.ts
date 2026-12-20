@@ -450,6 +450,49 @@ export const PRESETS: PresetDefinition[] = [
   },
 ];
 
+export function createBlankTaxpayer(residenceProvince: 'ON' | 'QC' = 'ON'): TaxpayerInput {
+  return {
+    name: '',
+    birthYear: 0,
+    residenceProvince,
+    maritalStatus: 'single',
+    t4Slips: [],
+    t4aSlips: [],
+    t5Slips: [],
+    t3Slips: [],
+    t5008Slips: [],
+    rrspContribution: 0,
+    rrspDeductionLimit: 0,
+    fhsaContribution: 0,
+    fhsaAnnualRoom: 0,
+    childcareExpenses: 0,
+    movingExpenses: 0,
+    carryingCharges: 0,
+    otherDeductions: 0,
+    eligibleTuition: 0,
+    medicalExpenses: 0,
+    charitableDonations: 0,
+    homeBuyersAmount: false,
+    autoLine43800: true,
+    manualLine43800Percent: 45,
+  };
+}
+
+export function createBlankHousehold(): HouseholdInput {
+  return {
+    taxYear: 2025,
+    filingMode: 'individual',
+    primary: createBlankTaxpayer('ON'),
+    spouse: createBlankTaxpayer('ON'),
+    optimization: {
+      pensionSplitRatio: 0,
+      pensionSplitFrom: 'primary',
+      medicalClaimant: 'auto',
+      donationClaimant: 'auto',
+    },
+  };
+}
+
 export function getPresetById(id: string): HouseholdInput {
   const found = PRESETS.find((p) => p.id === id) ?? PRESETS[0];
   return found.build();

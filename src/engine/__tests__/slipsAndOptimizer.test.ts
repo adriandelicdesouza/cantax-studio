@@ -5,6 +5,7 @@ import {
   TAX_YEARS,
   calculateHouseholdReturn,
   compareMultiYear,
+  createBlankHousehold,
   createEmptyTaxpayer,
   getPresetById,
   optimizeHousehold,
@@ -138,6 +139,22 @@ describe('Investment Slips, Deductions & Optimizers', () => {
       expect(row.effectiveRate).toBeGreaterThan(0);
       expect(row.payrollDeltaNote.length).toBeGreaterThan(10);
     }
+  });
+
+  it('starts completely blank with createBlankHousehold (zero income, zero tax, age 0)', () => {
+    const blank = createBlankHousehold();
+    expect(blank.primary.name).toBe('');
+    expect(blank.primary.birthYear).toBe(0);
+    expect(blank.primary.t4Slips).toHaveLength(0);
+    expect(blank.primary.rrspDeductionLimit).toBe(0);
+    expect(blank.primary.fhsaAnnualRoom).toBe(0);
+
+    const res = calculateHouseholdReturn(blank);
+    assertNoNaNDeep(res, 'blank');
+    expect(res.primary.age).toBe(0);
+    expect(res.combinedTotalIncome).toBe(0);
+    expect(res.combinedTotalTax).toBe(0);
+    expect(res.combinedNetBalance).toBe(0);
   });
 
   it('computes all 5 presets across all 4 years (2023–2026) with zero NaNs and positive tax', () => {

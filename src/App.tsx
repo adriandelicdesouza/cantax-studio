@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   calculateHouseholdReturn,
+  createBlankHousehold,
   getPresetById,
   type HouseholdInput,
   type OptimizationSettings,
@@ -56,7 +57,7 @@ const STEPS: { id: StepId; label: string; shortLabel: string; icon: typeof UserC
 
 export default function App() {
   const [household, setHousehold] = useState<HouseholdInput>(() => loadHouseholdState());
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('qc-live-on-work');
+  const [selectedPresetId, setSelectedPresetId] = useState<string>('blank');
   const [activeStep, setActiveStep] = useState<StepId>('profile');
   const [toast, setToast] = useState<{ tone: 'info' | 'error'; message: string } | null>(null);
 
@@ -89,11 +90,17 @@ export default function App() {
   };
 
   const handleSelectPreset = (presetId: string) => {
-    if (presetId === 'custom') return;
+    if (presetId === 'custom' || presetId === 'blank') return;
     const loaded = getPresetById(presetId);
     setHousehold(loaded);
     setSelectedPresetId(presetId);
-    setToast({ tone: 'info', message: `Loaded scenario preset (${loaded.taxYear}).` });
+    setToast({ tone: 'info', message: `Loaded demo scenario (${loaded.taxYear}).` });
+  };
+
+  const handleResetBlank = () => {
+    setHousehold(createBlankHousehold());
+    setSelectedPresetId('blank');
+    setToast({ tone: 'info', message: 'Reset to a blank return.' });
   };
 
   const handleApplyOptimization = (opt: OptimizationSettings) => {
@@ -120,13 +127,14 @@ export default function App() {
   const currentStepIdx = STEPS.findIndex((s) => s.id === activeStep);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="print-layout-block flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <Header
         household={household}
         selectedPresetId={selectedPresetId}
         onChangeTaxYear={handleChangeTaxYear}
         onChangeFilingMode={handleChangeFilingMode}
         onSelectPreset={handleSelectPreset}
+        onResetBlank={handleResetBlank}
         onExportJson={() => exportHouseholdJson(household)}
         onImportJson={handleImportJson}
         onPrint={handlePrint}
@@ -178,9 +186,9 @@ export default function App() {
       </nav>
 
       {/* Main Content + Sticky Refund Sidebar */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-8">
+      <main className="print-layout-block print-page-shell mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+        <div className="print-layout-block grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="print-layout-block min-w-0 lg:col-span-8">
             {activeStep === 'profile' && (
               <ProfileStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />
             )}

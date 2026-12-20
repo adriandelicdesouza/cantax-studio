@@ -1,7 +1,7 @@
 import {
   TAX_YEARS,
-  createEmptyTaxpayer,
-  getPresetById,
+  createBlankHousehold,
+  createBlankTaxpayer,
   type EmploymentProvince,
   type HouseholdInput,
   type MaritalStatus,
@@ -10,7 +10,7 @@ import {
   type TaxpayerInput,
 } from '../engine';
 
-export const STORAGE_KEY = 'cantax_studio_v1';
+export const STORAGE_KEY = 'cantax_studio_v2';
 
 const VALID_PROVINCES: Province[] = ['ON', 'QC'];
 const VALID_MARITAL: MaritalStatus[] = [
@@ -34,8 +34,8 @@ function bool(v: unknown, fallback = false): boolean {
   return typeof v === 'boolean' ? v : fallback;
 }
 
-function sanitizeTaxpayer(raw: unknown, fallbackName: string): TaxpayerInput {
-  const base = createEmptyTaxpayer(fallbackName, 'ON', 1990);
+function sanitizeTaxpayer(raw: unknown): TaxpayerInput {
+  const base = createBlankTaxpayer('ON');
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Record<string, unknown>;
 
@@ -152,8 +152,8 @@ function sanitizeTaxpayer(raw: unknown, fallbackName: string): TaxpayerInput {
     : [];
 
   return {
-    name: str(r.name, fallbackName),
-    birthYear: num(r.birthYear, 1990),
+    name: str(r.name, ''),
+    birthYear: num(r.birthYear, 0),
     residenceProvince: province,
     maritalStatus,
     t4Slips,
@@ -162,9 +162,9 @@ function sanitizeTaxpayer(raw: unknown, fallbackName: string): TaxpayerInput {
     t3Slips,
     t5008Slips,
     rrspContribution: num(r.rrspContribution),
-    rrspDeductionLimit: num(r.rrspDeductionLimit, 18000),
+    rrspDeductionLimit: num(r.rrspDeductionLimit, 0),
     fhsaContribution: num(r.fhsaContribution),
-    fhsaAnnualRoom: num(r.fhsaAnnualRoom, 8000),
+    fhsaAnnualRoom: num(r.fhsaAnnualRoom, 0),
     childcareExpenses: num(r.childcareExpenses),
     movingExpenses: num(r.movingExpenses),
     carryingCharges: num(r.carryingCharges),
@@ -196,8 +196,8 @@ export function validateHouseholdInput(raw: unknown): HouseholdInput | null {
   return {
     taxYear,
     filingMode,
-    primary: sanitizeTaxpayer(obj.primary, 'Primary Taxpayer'),
-    spouse: sanitizeTaxpayer(obj.spouse, 'Spouse'),
+    primary: sanitizeTaxpayer(obj.primary),
+    spouse: sanitizeTaxpayer(obj.spouse),
     optimization: {
       pensionSplitRatio: num(optRaw.pensionSplitRatio, 0),
       pensionSplitFrom: optRaw.pensionSplitFrom === 'spouse' ? 'spouse' : 'primary',
@@ -210,11 +210,11 @@ export function validateHouseholdInput(raw: unknown): HouseholdInput | null {
 export function loadHouseholdState(): HouseholdInput {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return getPresetById('qc-live-on-work');
+    if (!raw) return createBlankHousehold();
     const parsed: unknown = JSON.parse(raw);
-    return validateHouseholdInput(parsed) ?? getPresetById('qc-live-on-work');
+    return validateHouseholdInput(parsed) ?? createBlankHousehold();
   } catch {
-    return getPresetById('qc-live-on-work');
+    return createBlankHousehold();
   }
 }
 

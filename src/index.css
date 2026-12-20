@@ -12,15 +12,28 @@
 }
 
 @media print {
+  /* Zero @page margins + cleared margin boxes remove browser corner headers/footers */
   @page {
-    margin: 0.6in;
     size: letter;
+    margin: 0;
+    @top-left { content: none; }
+    @top-center { content: none; }
+    @top-right { content: none; }
+    @bottom-left { content: none; }
+    @bottom-center { content: none; }
+    @bottom-right { content: none; }
   }
 
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
-    font-size: 11px !important;
+    font-size: 10.5px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .no-print {
@@ -31,24 +44,87 @@
     display: block !important;
   }
 
-  .print-break-avoid {
-    break-inside: avoid;
-    page-break-inside: avoid;
+  /* Switch flex/grid ancestors to block so break-inside: avoid works reliably across pages */
+  .print-layout-block {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-page-shell {
+    padding: 0 !important;
+  }
+
+  /* Per-page margin frame using repeated thead/tfoot spacers (keeps zero corner headers) */
+  .print-frame-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    break-inside: auto !important;
+  }
+
+  .print-frame-spacer {
+    display: table-header-group !important;
+  }
+
+  tfoot.print-frame-spacer {
+    display: table-footer-group !important;
+  }
+
+  .print-frame-spacer td {
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  .print-frame-cell {
+    border: none !important;
+    padding: 0 0.55in !important;
   }
 
   .print-clean-card {
     border: 1px solid #cbd5e1 !important;
     box-shadow: none !important;
     background: #ffffff !important;
+    padding: 12px 14px !important;
+    margin-bottom: 14px !important;
+    border-radius: 6px !important;
   }
 
-  table {
+  .print-card-header {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .print-section-heading {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  /* Never split any section table, data table, row, or disclaimer across a page break */
+  .print-table-group {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    margin-bottom: 10px !important;
+  }
+
+  .print-data-table {
     border-collapse: collapse !important;
     width: 100% !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
-  th,
-  td {
+  .print-data-table thead,
+  .print-data-table tbody,
+  .print-data-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-data-table th,
+  .print-data-table td {
     border-bottom: 1px solid #e2e8f0 !important;
     color: #000000 !important;
   }

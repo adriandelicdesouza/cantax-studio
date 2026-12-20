@@ -215,8 +215,10 @@ export function optimizeHousehold(household: HouseholdInput): SpousalOptimizatio
     };
   }
 
-  const primaryAge = household.taxYear - household.primary.birthYear;
-  const spouseAge = household.taxYear - household.spouse.birthYear;
+  const calcAge = (birthYear: number): number =>
+    birthYear >= 1900 && birthYear <= household.taxYear ? household.taxYear - birthYear : 0;
+  const primaryAge = calcAge(household.primary.birthYear);
+  const spouseAge = calcAge(household.spouse.birthYear);
 
   const primaryPension = household.primary.t4aSlips.reduce(
     (sum, s) => sum + Math.max(0, s.box16_pension),

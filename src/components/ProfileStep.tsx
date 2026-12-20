@@ -26,7 +26,8 @@ function TaxpayerProfileCard({
   taxYear: number;
   onChange: (patch: Partial<TaxpayerInput>) => void;
 }) {
-  const age = Math.max(0, taxYear - taxpayer.birthYear);
+  const hasValidBirthYear = taxpayer.birthYear >= 1900 && taxpayer.birthYear <= taxYear;
+  const age = hasValidBirthYear ? taxYear - taxpayer.birthYear : 0;
 
   const selectProvince = (prov: Province) => onChange({ residenceProvince: prov });
 
@@ -35,7 +36,9 @@ function TaxpayerProfileCard({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <h3 className="text-base font-semibold text-slate-900">{title}</h3>
         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 tabular-nums">
-          Age {age} in {taxYear} {age >= 65 ? '· Senior (65+)' : ''}
+          {hasValidBirthYear
+            ? `Age ${age} in ${taxYear}${age >= 65 ? ' · Senior (65+)' : ''}`
+            : 'Birth year not set'}
         </span>
       </div>
 
@@ -108,10 +111,15 @@ function TaxpayerProfileCard({
           <label className="block text-xs font-medium text-slate-700">Birth Year</label>
           <input
             type="number"
-            min={1915}
+            min={1900}
             max={taxYear}
-            value={taxpayer.birthYear}
+            value={taxpayer.birthYear === 0 ? '' : taxpayer.birthYear}
+            placeholder="e.g. 1995"
             onChange={(e) => {
+              if (e.target.value === '') {
+                onChange({ birthYear: 0 });
+                return;
+              }
               const v = parseInt(e.target.value, 10);
               if (Number.isFinite(v)) onChange({ birthYear: v });
             }}
