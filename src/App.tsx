@@ -174,21 +174,24 @@ export default function App() {
   };
 
   const currentStepIdx = STEPS.findIndex((s) => s.id === activeStep);
+  const isWelcome = activeStep === 'welcome';
 
   return (
     <div className="print-layout-block flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <Header
-        household={household}
-        selectedPresetId={selectedPresetId}
-        onChangeTaxYear={handleChangeTaxYear}
-        onChangeFilingMode={handleChangeFilingMode}
-        onSelectPreset={handleSelectPreset}
-        onResetBlank={handleResetBlank}
-        onExportJson={() => exportHouseholdJson(household)}
-        onImportJson={handleImportJson}
-        onPrint={handlePrint}
-        onOpenPrivacyInfo={() => setLegalModalTab('how-it-works')}
-      />
+      {!isWelcome && (
+        <Header
+          household={household}
+          selectedPresetId={selectedPresetId}
+          onChangeTaxYear={handleChangeTaxYear}
+          onChangeFilingMode={handleChangeFilingMode}
+          onSelectPreset={handleSelectPreset}
+          onResetBlank={handleResetBlank}
+          onExportJson={() => exportHouseholdJson(household)}
+          onImportJson={handleImportJson}
+          onPrint={handlePrint}
+          onOpenPrivacyInfo={() => setLegalModalTab('how-it-works')}
+        />
+      )}
 
       {toast && (
         <div className="no-print mx-auto mt-3 w-full max-w-7xl px-4 sm:px-6">
@@ -204,11 +207,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Guided Step Flow Navigation */}
-      <nav
-        aria-label="Tax Interview Steps"
-        className="no-print relative border-b border-slate-200 bg-white"
-      >
+      {/* Guided Step Flow Navigation (hidden on Welcome start page) */}
+      {!isWelcome && (
+        <nav
+          aria-label="Tax Interview Steps"
+          className="no-print relative border-b border-slate-200 bg-white"
+        >
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <ol className="flex flex-wrap items-center justify-between gap-y-1.5 py-2.5 sm:flex-nowrap">
             {STEPS.map((step, idx) => {
@@ -276,26 +280,32 @@ export default function App() {
           />
         </div>
       </nav>
+      )}
 
-      {/* Main Content + Sticky Refund Sidebar */}
-      <main className="print-layout-block print-page-shell mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      {/* Main Content (+ Sticky Refund Sidebar outside Welcome page) */}
+      <main
+        className={`print-layout-block print-page-shell mx-auto w-full flex-1 px-4 sm:px-6 ${
+          isWelcome ? 'max-w-3xl py-8 sm:py-12' : 'max-w-7xl py-6'
+        }`}
+      >
+        {isWelcome ? (
+          <WelcomeStep
+            household={household}
+            recentResults={recentImportResults}
+            onChangeRecentResults={setRecentImportResults}
+            onApplyDocuments={handleApplyDocuments}
+            canUndo={previousHousehold !== null}
+            onUndo={handleUndoAutofill}
+            onChangeTaxYear={handleChangeTaxYear}
+            onChangeFilingMode={handleChangeFilingMode}
+            onStartManual={() => setActiveStep('profile')}
+            onContinueToReview={() => setActiveStep('profile')}
+            onOpenPrivacyInfo={() => setLegalModalTab('how-it-works')}
+          />
+        ) : (
         <div className="print-layout-block grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="print-layout-block min-w-0 lg:col-span-8">
-            {activeStep === 'welcome' && (
-              <WelcomeStep
-                household={household}
-                recentResults={recentImportResults}
-                onChangeRecentResults={setRecentImportResults}
-                onApplyDocuments={handleApplyDocuments}
-                canUndo={previousHousehold !== null}
-                onUndo={handleUndoAutofill}
-                onStartManual={() => setActiveStep('profile')}
-                onContinueToReview={() => setActiveStep('profile')}
-                onOpenPrivacyInfo={() => setLegalModalTab('how-it-works')}
-              />
-            )}
-            {activeStep !== 'welcome' &&
-              activeStep !== 'summary' &&
+            {activeStep !== 'summary' &&
               recentImportResults.some((d) => d.docType !== 'UNKNOWN') && (
                 <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2 text-xs text-emerald-900">
                   <span>
@@ -375,6 +385,7 @@ export default function App() {
             />
           </div>
         </div>
+        )}
       </main>
 
       {/* Persistent Disclaimer & Legal Footer */}

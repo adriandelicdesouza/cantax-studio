@@ -1,5 +1,5 @@
-import { ArrowRight, FileEdit, FileUp, HelpCircle, ShieldCheck, Sparkles } from 'lucide-react';
-import type { HouseholdInput, ParsedDocumentResult } from '../engine';
+import { ArrowRight, Calculator, FileEdit, FileUp, HelpCircle, ShieldCheck, Sparkles, User, Users } from 'lucide-react';
+import { TAX_YEARS, type HouseholdInput, type ParsedDocumentResult, type TaxYear } from '../engine';
 import { DocumentDropzone } from './DocumentDropzone';
 
 interface WelcomeStepProps {
@@ -9,6 +9,8 @@ interface WelcomeStepProps {
   onApplyDocuments: (docs: ParsedDocumentResult[], target: 'primary' | 'spouse') => void;
   canUndo: boolean;
   onUndo: () => void;
+  onChangeTaxYear: (year: TaxYear) => void;
+  onChangeFilingMode: (mode: 'individual' | 'coupled') => void;
   onStartManual: () => void;
   onContinueToReview: () => void;
   onOpenPrivacyInfo: () => void;
@@ -21,6 +23,8 @@ export function WelcomeStep({
   onApplyDocuments,
   canUndo,
   onUndo,
+  onChangeTaxYear,
+  onChangeFilingMode,
   onStartManual,
   onContinueToReview,
   onOpenPrivacyInfo,
@@ -30,28 +34,90 @@ export function WelcomeStep({
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-white p-6 shadow-xs">
-        <button
-          type="button"
-          onClick={onOpenPrivacyInfo}
-          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100"
-        >
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-          <span>100% Local &amp; Private · Zero Uploads</span>
-          <span className="inline-flex items-center gap-0.5 border-l border-emerald-200 pl-2 text-emerald-700 underline decoration-emerald-400 underline-offset-2">
-            <HelpCircle className="h-3.5 w-3.5" />
-            How it works
-          </span>
-        </button>
-        <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-          Welcome to CanTax Studio
-        </h2>
-        <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
-          Choose how you want to start your {household.taxYear} Canadian tax return (Federal CRA T1,
-          Ontario ON428, and Revenu Québec TP-1). Drop your slips once to autofill every tab — then
-          review, override anything you need, and export directly into official CRA &amp; Revenu
-          Québec PDF packages.
+      <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-white p-6 shadow-xs sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+              <Calculator className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-slate-900">CanTax Studio</h1>
+              <p className="text-xs text-slate-500">
+                Federal CRA T1 · Ontario ON428 · Revenu Québec TP-1
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenPrivacyInfo}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            <span>100% Local &amp; Private</span>
+            <span className="inline-flex items-center gap-0.5 border-l border-emerald-200 pl-2 text-emerald-700 underline decoration-emerald-400 underline-offset-2">
+              <HelpCircle className="h-3.5 w-3.5" />
+              Learn more
+            </span>
+          </button>
+        </div>
+
+        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-600">
+          Drop your tax slips once to autofill your entire return, or start manually step by step —
+          then review, override anything you need, and export directly into official CRA &amp;
+          Revenu Québec PDF packages.
         </p>
+
+        {/* Compact Year & Filing Mode Picker */}
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-indigo-100 pt-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-slate-600">Tax Year</span>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+              {TAX_YEARS.map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => onChangeTaxYear(yr)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition ${
+                    household.taxYear === yr
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {yr}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-slate-600">Filing</span>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+              <button
+                type="button"
+                onClick={() => onChangeFilingMode('individual')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                  household.filingMode === 'individual'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <User className="h-3.5 w-3.5" /> Individual
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeFilingMode('coupled')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                  household.filingMode === 'coupled'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5" /> Coupled
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Choice 1: Drag & Drop Import */}
