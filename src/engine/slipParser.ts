@@ -44,6 +44,9 @@ export interface ParsedDocumentResult {
   detectedTaxYear?: TaxYear;
   detectedProvince?: Province;
   detectedName?: string;
+  detectedFirstName?: string;
+  detectedMiddleName?: string;
+  detectedLastName?: string;
   t4Slips?: T4Slip[];
   rl1Data?: Partial<T4Slip>;
   t4aSlips?: T4ASlip[];
@@ -193,15 +196,29 @@ function detectResidenceProvinceFromText(text: string): Province | undefined {
   return undefined;
 }
 
-function detectEmployeeFullName(text: string): string | undefined {
-  // Pattern 1: Explicit Last name + First name fields (standard CRA T4 layout)
-  const lastM = text.match(/(?:last\s+name|nom\s+de\s+famille)[^\n:]{0,20}[:\n]\s*([A-Za-zÀ-ÿ'’\- ]{2,40})/i);
-  const firstM = text.match(/(?:first\s+name|pr[ée]nom)[^\n:]{0,20}[:\n]\s*([A-Za-zÀ-ÿ'’\- ]{2,40})/i);
+interface DetectedNameParts {
+  fullName: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+}
+
+function detectEmployeeNameParts(text: string): DetectedNameParts | undefined {
+  // Pattern 1: Explicit Last name + First name (+ optional Middle name/initial) — standard CRA T4 layout
+  const lastM = text.match(/(?:last\s+name|nom\s+de\s+famille)[^\n:]{0,20}[:\n]\s*([A-Za-zÀ-ÿ'’\- ]{2,50})/i);
+  const firstM = text.match(/(?:first\s+name|pr[ée]nom)[^\n:]{0,20}[:\n]\s*([A-Za-zÀ-ÿ'’\- ]{2,50})/i);
+  const midM = text.match(/(?:middle\s+name|initial|deuxi[èe]me\s+pr[ée]nom)[^\n:]{0,20}[:\n]\s*([A-Za-zÀ-ÿ'’.\- ]{1,30})/i);
   if (firstM?.[1] && lastM?.[1]) {
-    const first = firstM[1].replace(/\s+/g, ' ').trim();
-    const last = lastM[1].replace(/\s+/g, ' ').trim();
-    if (first.length >= 2 && last.length >= 2 && !/initial|name|nom/i.test(first)) {
-      return `${first} ${last}`;
+    const firstName = firstM[1].replace(/\s+/g, ' ').trim();
+    const lastName = lastM[1].replace(/\s+/g, ' ').trim();
+    const middleName = midM?.[1] ? midM[1].replace(/\s+/g, ' ').trim() : '';
+    if (firstName.length >= 2 && lastName.length >= 2 && !/initial|name|nom/i.test(firstName)) {
+      return {
+        firstName,
+        middleName,
+        lastName,
+        fullName: [firstName, middleName, lastName].filter(Boolean).join(' '),
+      };
     }
   }
 
@@ -213,12 +230,31 @@ function detectEmployeeFullName(text: string): string | undefined {
     /taxpayer['’]?s?\s+name[^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
   ]);
   if (single) {
-    // Handle "LAST, FIRST" format cleanly
+    // Handle "LAST NAME, FIRST [MIDDLE]" format accurately (preserves multi-word last names!)
     if (single.includes(',')) {
-      const [l, f] = single.split(',').map((s) => s.trim());
-      if (f && l) return `${f} ${l}`;
+      const [rawLast, rawFirstMid] = single.split(',').map((s) => s.trim());
+      if (rawLast && rawFirstMid) {
+        const fmTokens = rawFirstMid.split(/\s+/).filter(Boolean);
+        const firstName = fmTokens[0] ?? '';
+        const middleName = fmTokens.slice(1).join(' ');
+        return {
+          firstName,
+          middleName,
+          lastName: rawLast,
+          fullName: [firstName, middleName, rawLast].filter(Boolean).join(' '),
+        };
+      }
     }
-    return single;
+    const tokens = single.split(/\s+/).filter(Boolean);
+    const firstName = tokens[0] ?? '';
+    const lastName = tokens.length > 1 ? tokens[tokens.length - 1] : '';
+    const middleName = tokens.length > 2 ? tokens.slice(1, -1).join(' ') : '';
+    return {
+      firstName,
+      middleName,
+      lastName,
+      fullName: single,
+    };
   }
   return undefined;
 }
@@ -390,9 +426,9 @@ function parseT4(
   if (box20 > 0) fields.push({ label: 'RPP (Box 20)', value: fmtCad(box20) });
   if (box44 > 0) fields.push({ label: 'Union Dues (Box 44)', value: fmtCad(box44) });
 
-  const employeeName = detectEmployeeFullName(text);
+  const employeeNameParts = detectEmployeeNameParts(text);
   const residenceProvince = detectResidenceProvinceFromText(text);
-  if (employeeName) fields.unshift({ label: 'Employee', value: employeeName });
+  if (employeeNameParts) fields.unshift({ label: 'Employee', value: employeeNameParts.fullName });
   if (residenceProvince) fields.push({ label: 'Detected Residence', value: residenceProvince });
 
   return {
@@ -403,7 +439,10 @@ function parseT4(
     confidence: box14 > 0 && (box22 > 0 || box16 > 0 || box17 > 0) ? 'high' : 'medium',
     detectedTaxYear: detectTaxYear(text, fileName),
     detectedProvince: residenceProvince,
-    detectedName: employeeName,
+    detectedName: employeeNameParts?.fullName,
+    detectedFirstName: employeeNameParts?.firstName,
+    detectedMiddleName: employeeNameParts?.middleName,
+    detectedLastName: employeeNameParts?.lastName,
     t4Slips: [slip],
     warnings: [],
     extractedFields: fields,
@@ -474,7 +513,7 @@ function parseRL1(
   if (boxH > 0) fields.push({ label: 'RL-1 Box H (QPIP)', value: fmtCad(boxH) });
   if (boxJ > 0) fields.push({ label: 'RL-1 Box J (Health Plan)', value: fmtCad(boxJ) });
 
-  const rl1Employee = detectEmployeeFullName(text);
+  const rl1Employee = detectEmployeeNameParts(text);
   const rl1Prov = detectResidenceProvinceFromText(text);
 
   return {
@@ -485,7 +524,10 @@ function parseRL1(
     confidence: boxE > 0 || boxA > 0 ? 'high' : 'medium',
     detectedTaxYear: detectTaxYear(text, fileName),
     detectedProvince: rl1Prov,
-    detectedName: rl1Employee,
+    detectedName: rl1Employee?.fullName,
+    detectedFirstName: rl1Employee?.firstName,
+    detectedMiddleName: rl1Employee?.middleName,
+    detectedLastName: rl1Employee?.lastName,
     rl1Data,
     warnings: [],
     extractedFields: fields,
@@ -1081,8 +1123,14 @@ export function applyParsedDocumentsToHousehold(
     if (options.updateTaxYear && doc.detectedTaxYear) {
       next = { ...next, taxYear: doc.detectedTaxYear };
     }
-    if (!tp.name && doc.detectedName) {
-      tp.name = doc.detectedName;
+    if (!tp.name && (doc.detectedName || doc.detectedFirstName || doc.detectedLastName)) {
+      const first = doc.detectedFirstName ?? '';
+      const middle = doc.detectedMiddleName ?? '';
+      const last = doc.detectedLastName ?? '';
+      tp.firstName = first;
+      tp.middleName = middle;
+      tp.lastName = last;
+      tp.name = doc.detectedName || [first, middle, last].filter(Boolean).join(' ');
     }
     if (doc.detectedProvince && tp.t4Slips.length === 0 && !tp.name) {
       tp.residenceProvince = doc.detectedProvince;

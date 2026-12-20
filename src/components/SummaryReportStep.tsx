@@ -170,10 +170,14 @@ export function SummaryReportStep({
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'taxpayer';
 
+  const otherSpouse = who === 'primary' ? household.spouse : household.primary;
   const spouseMeta =
     household.filingMode === 'coupled'
       ? {
-          name: who === 'primary' ? household.spouse.name : household.primary.name,
+          name: otherSpouse.name,
+          firstName: otherSpouse.firstName,
+          middleName: otherSpouse.middleName,
+          lastName: otherSpouse.lastName,
           netIncome:
             who === 'primary'
               ? (result.spouse?.netIncome ?? 0)

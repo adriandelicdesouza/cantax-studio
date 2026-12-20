@@ -1,5 +1,11 @@
 import { Info, MapPin } from 'lucide-react';
-import type { HouseholdInput, MaritalStatus, Province, TaxpayerInput } from '../engine';
+import {
+  getTaxpayerNameParts,
+  type HouseholdInput,
+  type MaritalStatus,
+  type Province,
+  type TaxpayerInput,
+} from '../engine';
 
 interface ProfileStepProps {
   household: HouseholdInput;
@@ -28,8 +34,24 @@ function TaxpayerProfileCard({
 }) {
   const hasValidBirthYear = taxpayer.birthYear >= 1900 && taxpayer.birthYear <= taxYear;
   const age = hasValidBirthYear ? taxYear - taxpayer.birthYear : 0;
+  const nameParts = getTaxpayerNameParts(taxpayer);
 
   const selectProvince = (prov: Province) => onChange({ residenceProvince: prov });
+
+  const updateNamePart = (field: 'firstName' | 'middleName' | 'lastName', val: string) => {
+    const nextFirst = field === 'firstName' ? val : (taxpayer.firstName ?? nameParts.first);
+    const nextMiddle = field === 'middleName' ? val : (taxpayer.middleName ?? nameParts.middle);
+    const nextLast = field === 'lastName' ? val : (taxpayer.lastName ?? nameParts.last);
+    const fullName = [nextFirst.trim(), nextMiddle.trim(), nextLast.trim()]
+      .filter(Boolean)
+      .join(' ');
+    onChange({
+      firstName: nextFirst,
+      middleName: nextMiddle,
+      lastName: nextLast,
+      name: fullName,
+    });
+  };
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -94,19 +116,48 @@ function TaxpayerProfileCard({
         </div>
       </div>
 
-      {/* Personal Fields */}
+      {/* Personal Name Fields (Explicit First / Middle / Last for CRA & RQ PDFs) */}
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className="block text-xs font-medium text-slate-700">Full Name</label>
+          <label className="block text-xs font-medium text-slate-700">First Name</label>
           <input
             type="text"
-            value={taxpayer.name}
-            onChange={(e) => onChange({ name: e.target.value })}
-            placeholder="e.g., Alex Tremblay"
+            value={taxpayer.firstName ?? nameParts.first}
+            onChange={(e) => updateNamePart('firstName', e.target.value)}
+            placeholder="e.g. Adrian"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
           />
         </div>
 
+        <div>
+          <label className="block text-xs font-medium text-slate-700">
+            Middle Name(s) / Initial
+          </label>
+          <input
+            type="text"
+            value={taxpayer.middleName ?? nameParts.middle}
+            onChange={(e) => updateNamePart('middleName', e.target.value)}
+            placeholder="Optional"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700">
+            Last Name / Surname
+          </label>
+          <input
+            type="text"
+            value={taxpayer.lastName ?? nameParts.last}
+            onChange={(e) => updateNamePart('lastName', e.target.value)}
+            placeholder="e.g. Delic de Souza"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Birth Year & Marital Status */}
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-xs font-medium text-slate-700">Birth Year</label>
           <input

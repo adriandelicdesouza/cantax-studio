@@ -100,6 +100,9 @@ export interface T5008Slip {
 
 export interface TaxpayerInput {
   name: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
   birthYear: number;
   residenceProvince: Province;
   maritalStatus: MaritalStatus;

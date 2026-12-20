@@ -42,8 +42,14 @@ export function createEmptyTaxpayer(
   residenceProvince: 'ON' | 'QC' = 'ON',
   birthYear = 1990
 ): TaxpayerInput {
+  const tokens = name.trim().split(/\s+/).filter(Boolean);
+  const firstName = tokens[0] ?? '';
+  const lastName = tokens.length > 1 ? tokens.slice(1).join(' ') : '';
   return {
     name,
+    firstName,
+    middleName: '',
+    lastName,
     birthYear,
     residenceProvince,
     maritalStatus: 'single',
@@ -453,6 +459,9 @@ export const PRESETS: PresetDefinition[] = [
 export function createBlankTaxpayer(residenceProvince: 'ON' | 'QC' = 'ON'): TaxpayerInput {
   return {
     name: '',
+    firstName: '',
+    middleName: '',
+    lastName: '',
     birthYear: 0,
     residenceProvince,
     maritalStatus: 'single',

@@ -43,3 +43,66 @@ export function getBracketMarginalRate(income: number, brackets: TaxBracket[]): 
 }
 
 export const getMarginalRate = getBracketMarginalRate;
+
+export interface TaxpayerNameParts {
+  first: string;
+  middle: string;
+  last: string;
+  firstAndMiddle: string;
+  fullName: string;
+}
+
+export function getTaxpayerNameParts(tp: {
+  name?: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+}): TaxpayerNameParts {
+  const hasExplicit =
+    tp.firstName !== undefined || tp.middleName !== undefined || tp.lastName !== undefined;
+
+  if (hasExplicit) {
+    const first = (tp.firstName ?? '').trim();
+    const middle = (tp.middleName ?? '').trim();
+    const last = (tp.lastName ?? '').trim();
+    const firstAndMiddle = [first, middle].filter(Boolean).join(' ');
+    const fullName = [first, middle, last].filter(Boolean).join(' ');
+    if (fullName || !tp.name?.trim()) {
+      return { first, middle, last, firstAndMiddle, fullName };
+    }
+  }
+
+  const trimmed = (tp.name ?? '').trim();
+  if (!trimmed) {
+    return { first: '', middle: '', last: '', firstAndMiddle: '', fullName: '' };
+  }
+  const tokens = trimmed.split(/\s+/);
+  if (tokens.length === 1) {
+    return {
+      first: tokens[0],
+      middle: '',
+      last: '',
+      firstAndMiddle: tokens[0],
+      fullName: tokens[0],
+    };
+  }
+  if (tokens.length === 2) {
+    return {
+      first: tokens[0],
+      middle: '',
+      last: tokens[1],
+      firstAndMiddle: tokens[0],
+      fullName: trimmed,
+    };
+  }
+  const first = tokens[0];
+  const last = tokens[tokens.length - 1];
+  const middle = tokens.slice(1, -1).join(' ');
+  return {
+    first,
+    middle,
+    last,
+    firstAndMiddle: [first, middle].filter(Boolean).join(' '),
+    fullName: trimmed,
+  };
+}

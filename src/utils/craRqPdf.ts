@@ -8,11 +8,12 @@ import {
   rgb,
   type RGB,
 } from 'pdf-lib';
-import type {
-  LineItem,
-  TaxYear,
-  TaxpayerInput,
-  TaxpayerReturnResult,
+import {
+  getTaxpayerNameParts,
+  type LineItem,
+  type TaxYear,
+  type TaxpayerInput,
+  type TaxpayerReturnResult,
 } from '../engine';
 import craFormCoordsRaw from './craFormCoords.json';
 
@@ -163,17 +164,6 @@ function stampCraDollarCents(
   });
 }
 
-function splitName(fullName: string): { first: string; last: string } {
-  const trimmed = fullName.trim();
-  if (!trimmed) return { first: '', last: '' };
-  const parts = trimmed.split(/\s+/);
-  if (parts.length === 1) return { first: parts[0], last: '' };
-  return {
-    first: parts.slice(0, -1).join(' '),
-    last: parts[parts.length - 1],
-  };
-}
-
 function stampCraPage1Identity(
   page: PDFPage,
   fontBold: PDFFont,
@@ -181,12 +171,18 @@ function stampCraPage1Identity(
   taxYear: TaxYear,
   packageYear: number,
   taxpayer: TaxpayerInput,
-  spouse?: { name: string; netIncome: number } | null
+  spouse?: {
+    name: string;
+    firstName?: string;
+    middleName?: string;
+    lastName?: string;
+    netIncome: number;
+  } | null
 ): void {
-  const { first, last } = splitName(taxpayer.name);
+  const { firstAndMiddle, last } = getTaxpayerNameParts(taxpayer);
 
-  if (first && idCoords.firstName) {
-    page.drawText(sanitizePdfText(first.slice(0, 26)), {
+  if (firstAndMiddle && idCoords.firstName) {
+    page.drawText(sanitizePdfText(firstAndMiddle.slice(0, 26)), {
       x: idCoords.firstName.x + 2,
       y: idCoords.firstName.y - 14,
       size: 9.5,
@@ -247,9 +243,9 @@ function stampCraPage1Identity(
 
   // Coupled spouse info
   if (spouse) {
-    if (spouse.name && idCoords.spouseFirstName) {
-      const spFirst = splitName(spouse.name).first || spouse.name;
-      page.drawText(sanitizePdfText(spFirst.slice(0, 24)), {
+    const spParts = getTaxpayerNameParts(spouse);
+    if (spParts.firstAndMiddle && idCoords.spouseFirstName) {
+      page.drawText(sanitizePdfText(spParts.firstAndMiddle.slice(0, 24)), {
         x: idCoords.spouseFirstName.x + 2,
         y: idCoords.spouseFirstName.y - 14,
         size: 9.5,
@@ -286,7 +282,13 @@ export async function generateCraT1Pdf(
   result: TaxpayerReturnResult,
   options?: {
     loader?: CraPdfLoader;
-    spouse?: { name: string; netIncome: number } | null;
+    spouse?: {
+      name: string;
+      firstName?: string;
+      middleName?: string;
+      lastName?: string;
+      netIncome: number;
+    } | null;
   }
 ): Promise<Uint8Array> {
   const formId: OfficialCraFormId = taxpayer.residenceProvince === 'QC' ? '5005-r' : '5006-r';
@@ -648,14 +650,20 @@ class OfficialFormWriter {
       });
     };
 
-    drawIdField('TAXPAYER NAME', spec.taxpayer.name || 'Unnamed Taxpayer', MARGIN_X + 10);
+    const tpParts = getTaxpayerNameParts(spec.taxpayer);
+    drawIdField(
+      'FIRST / MIDDLE NAME(S)',
+      tpParts.firstAndMiddle || 'Not specified',
+      MARGIN_X + 10
+    );
+    drawIdField('LAST NAME / SURNAME', tpParts.last || 'Not specified', MARGIN_X + 150);
     drawIdField(
       'DEC 31 RESIDENCE',
       spec.taxpayer.residenceProvince === 'QC' ? 'Quebec (QC)' : 'Ontario (ON)',
-      MARGIN_X + 220
+      MARGIN_X + 295
     );
-    drawIdField('BIRTH YEAR', birthLabel, MARGIN_X + 345);
-    drawIdField('MARITAL STATUS', maritalLabel.toUpperCase(), MARGIN_X + 430);
+    drawIdField('BIRTH YEAR', birthLabel, MARGIN_X + 390);
+    drawIdField('MARITAL STATUS', maritalLabel.toUpperCase(), MARGIN_X + 455);
 
     this.y -= idH + 10;
   }
@@ -952,7 +960,13 @@ export async function generateCompleteFilingPackagePdf(
   result: TaxpayerReturnResult,
   options?: {
     loader?: CraPdfLoader;
-    spouse?: { name: string; netIncome: number } | null;
+    spouse?: {
+      name: string;
+      firstName?: string;
+      middleName?: string;
+      lastName?: string;
+      netIncome: number;
+    } | null;
   }
 ): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
@@ -1048,14 +1062,30 @@ export async function fillOfficialGovernmentPdfTemplate(
           : 'CRA';
 
   const matchedFields: { fieldName: string; line: string; value: string }[] = [];
+  const nameParts = getTaxpayerNameParts(taxpayer);
 
   for (const field of fields) {
     if (!(field instanceof PDFTextField)) continue;
     const name = field.getName();
 
-    if (/^(?:taxpayer[_ ]?)?(?:full[_ ]?)?name$/i.test(name) && taxpayer.name) {
-      field.setText(taxpayer.name);
-      matchedFields.push({ fieldName: name, line: 'ID', value: taxpayer.name });
+    if (/first[_ ]?name|pr[ée]nom/i.test(name) && nameParts.firstAndMiddle) {
+      field.setText(nameParts.firstAndMiddle);
+      matchedFields.push({ fieldName: name, line: 'FirstName', value: nameParts.firstAndMiddle });
+      continue;
+    }
+    if (/middle[_ ]?name/i.test(name) && nameParts.middle) {
+      field.setText(nameParts.middle);
+      matchedFields.push({ fieldName: name, line: 'MiddleName', value: nameParts.middle });
+      continue;
+    }
+    if (/last[_ ]?name|surname|nom[_ ]?de[_ ]?famille/i.test(name) && nameParts.last) {
+      field.setText(nameParts.last);
+      matchedFields.push({ fieldName: name, line: 'LastName', value: nameParts.last });
+      continue;
+    }
+    if (/^(?:taxpayer[_ ]?)?(?:full[_ ]?)?name$/i.test(name) && nameParts.fullName) {
+      field.setText(nameParts.fullName);
+      matchedFields.push({ fieldName: name, line: 'ID', value: nameParts.fullName });
       continue;
     }
     if (/tax[_ ]?year/i.test(name)) {

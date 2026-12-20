@@ -2,6 +2,7 @@ import {
   TAX_YEARS,
   createBlankHousehold,
   createBlankTaxpayer,
+  getTaxpayerNameParts,
   type EmploymentProvince,
   type HouseholdInput,
   type MaritalStatus,
@@ -151,8 +152,23 @@ function sanitizeTaxpayer(raw: unknown): TaxpayerInput {
       })
     : [];
 
+  const legacyName = str(r.name, '');
+  const hasExplicitName =
+    typeof r.firstName === 'string' ||
+    typeof r.middleName === 'string' ||
+    typeof r.lastName === 'string';
+  const parts = getTaxpayerNameParts({
+    name: legacyName,
+    firstName: hasExplicitName ? str(r.firstName, '') : undefined,
+    middleName: hasExplicitName ? str(r.middleName, '') : undefined,
+    lastName: hasExplicitName ? str(r.lastName, '') : undefined,
+  });
+
   return {
-    name: str(r.name, ''),
+    name: parts.fullName || legacyName,
+    firstName: parts.first,
+    middleName: parts.middle,
+    lastName: parts.last,
     birthYear: num(r.birthYear, 0),
     residenceProvince: province,
     maritalStatus,

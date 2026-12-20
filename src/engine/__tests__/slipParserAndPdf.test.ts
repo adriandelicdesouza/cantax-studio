@@ -7,6 +7,7 @@ import {
   calculateHouseholdReturn,
   createBlankHousehold,
   getPresetById,
+  getTaxpayerNameParts,
   parseCsvTaxDocument,
   parseTaxDocumentText,
 } from '../index';
@@ -219,6 +220,51 @@ describe('Official CRA & Revenu Québec PDF Package Output', () => {
       const onDoc = await PDFDocument.load(onBytes);
       expect(onDoc.getPageCount()).toBe(4);
     }
+  });
+
+  it('preserves multi-word surnames and middle names across T4 import and PDF template filling (Issue #1)', async () => {
+    const t4Text = `
+      T4 Statement of Remuneration Paid 2025
+      Employer's name: Federal Agency
+      Last name: Delic de Souza
+      First name: Adrian
+      Middle name: M.
+      Box 10: ON
+      Box 14 Employment income: $85,000.00
+    `;
+    const parsed = parseTaxDocumentText('t4-adrian.pdf', t4Text);
+    expect(parsed[0].detectedFirstName).toBe('Adrian');
+    expect(parsed[0].detectedMiddleName).toBe('M.');
+    expect(parsed[0].detectedLastName).toBe('Delic de Souza');
+
+    const household = applyParsedDocumentsToHousehold(createBlankHousehold(), parsed, 'primary');
+    const parts = getTaxpayerNameParts(household.primary);
+    expect(parts.first).toBe('Adrian');
+    expect(parts.middle).toBe('M.');
+    expect(parts.last).toBe('Delic de Souza');
+    expect(parts.firstAndMiddle).toBe('Adrian M.');
+    expect(parts.fullName).toBe('Adrian M. Delic de Souza');
+
+    // Verify official PDF AcroForm template filling places first+middle and compound last name cleanly
+    const template = await PDFDocument.create();
+    const page = template.addPage([612, 792]);
+    const form = template.getForm();
+    for (const [idx, fieldName] of ['FirstName', 'LastName', 'f1_Line10100'].entries()) {
+      const f = form.createTextField(fieldName);
+      f.addToPage(page, { x: 50, y: 700 - idx * 30, width: 180, height: 20 });
+    }
+    const res = calculateHouseholdReturn(household);
+    const filled = await fillOfficialGovernmentPdfTemplate(
+      await template.save(),
+      2025,
+      household.primary,
+      res.primary
+    );
+    const verifyDoc = await PDFDocument.load(filled.pdfBytes);
+    const verifyForm = verifyDoc.getForm();
+    expect(verifyForm.getTextField('FirstName').getText()).toBe('Adrian M.');
+    expect(verifyForm.getTextField('LastName').getText()).toBe('Delic de Souza');
+    expect(verifyForm.getTextField('f1_Line10100').getText()).toBe('85,000.00');
   });
 
   it('auto-fills an external official CRA / Revenu Québec AcroForm PDF template by line number', async () => {
