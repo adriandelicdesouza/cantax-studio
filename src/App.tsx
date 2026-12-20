@@ -4,6 +4,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   FileSpreadsheet,
   FileText,
   Home,
@@ -22,6 +23,7 @@ import {
   type TaxYear,
   type TaxpayerInput,
 } from './engine';
+import { ConfirmationStep } from './components/ConfirmationStep';
 import { CrossProvinceStep } from './components/CrossProvinceStep';
 import { DeductionsCreditsStep } from './components/DeductionsCreditsStep';
 import { Header } from './components/Header';
@@ -47,7 +49,8 @@ type StepId =
   | 'deductions'
   | 'cross-province'
   | 'optimizer'
-  | 'summary';
+  | 'summary'
+  | 'confirm';
 
 const STEPS: { id: StepId; label: string; shortLabel: string; icon: typeof UserCheck }[] = [
   { id: 'welcome', label: 'Start', shortLabel: 'Start', icon: Home },
@@ -57,6 +60,7 @@ const STEPS: { id: StepId; label: string; shortLabel: string; icon: typeof UserC
   { id: 'cross-province', label: '4. ON ↔ QC', shortLabel: 'ON ↔ QC', icon: ArrowLeftRight },
   { id: 'optimizer', label: '5. Optimizer', shortLabel: 'Optimizer', icon: Sparkles },
   { id: 'summary', label: '6. Summary', shortLabel: 'Summary', icon: FileText },
+  { id: 'confirm', label: '7. Confirm', shortLabel: 'Confirm', icon: ClipboardCheck },
 ];
 
 export default function App() {
@@ -353,6 +357,14 @@ export default function App() {
                 result={result}
                 onExportJson={() => exportHouseholdJson(household)}
                 onPrint={handlePrint}
+              />
+            )}
+            {activeStep === 'confirm' && (
+              <ConfirmationStep
+                household={household}
+                result={result}
+                onJumpToProfile={() => setActiveStep('profile')}
+                onJumpToSlips={() => setActiveStep('slips')}
               />
             )}
 

@@ -104,6 +104,19 @@ export interface TaxpayerInput {
   middleName?: string;
   lastName?: string;
   birthYear: number;
+  birthMonth?: number; // 1-12
+  birthDay?: number;   // 1-31
+  sin?: string;        // Optional, strictly local-only (9 digits)
+  mailingAddress?: string;
+  poBox?: string;
+  rr?: string;
+  city?: string;
+  mailingProvince?: string;
+  postalCode?: string;
+  email?: string;
+  phone?: string;
+  language?: 'en' | 'fr';
+  currentProvince?: string;
   residenceProvince: Province;
   maritalStatus: MaritalStatus;
   t4Slips: T4Slip[];

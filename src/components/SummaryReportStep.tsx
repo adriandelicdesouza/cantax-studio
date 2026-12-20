@@ -178,6 +178,7 @@ export function SummaryReportStep({
           firstName: otherSpouse.firstName,
           middleName: otherSpouse.middleName,
           lastName: otherSpouse.lastName,
+          sin: otherSpouse.sin,
           netIncome:
             who === 'primary'
               ? (result.spouse?.netIncome ?? 0)

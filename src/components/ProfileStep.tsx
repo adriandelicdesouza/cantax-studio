@@ -156,26 +156,57 @@ function TaxpayerProfileCard({
         </div>
       </div>
 
-      {/* Birth Year & Marital Status */}
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* Date of Birth, Marital Status & Correspondence Language */}
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className="block text-xs font-medium text-slate-700">Birth Year</label>
-          <input
-            type="number"
-            min={1900}
-            max={taxYear}
-            value={taxpayer.birthYear === 0 ? '' : taxpayer.birthYear}
-            placeholder="e.g. 1995"
-            onChange={(e) => {
-              if (e.target.value === '') {
-                onChange({ birthYear: 0 });
-                return;
-              }
-              const v = parseInt(e.target.value, 10);
-              if (Number.isFinite(v)) onChange({ birthYear: v });
-            }}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-          />
+          <label className="block text-xs font-medium text-slate-700">
+            Date of Birth (YYYY / MM / DD)
+          </label>
+          <div className="mt-1 grid grid-cols-3 gap-1.5">
+            <input
+              type="number"
+              aria-label="Birth Year"
+              min={1900}
+              max={taxYear}
+              value={taxpayer.birthYear === 0 ? '' : taxpayer.birthYear}
+              placeholder="YYYY"
+              onChange={(e) => {
+                if (e.target.value === '') {
+                  onChange({ birthYear: 0 });
+                  return;
+                }
+                const v = parseInt(e.target.value, 10);
+                if (Number.isFinite(v)) onChange({ birthYear: v });
+              }}
+              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+            <input
+              type="number"
+              aria-label="Birth Month"
+              min={1}
+              max={12}
+              value={taxpayer.birthMonth ?? ''}
+              placeholder="MM"
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                onChange({ birthMonth: Number.isFinite(v) ? v : undefined });
+              }}
+              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+            <input
+              type="number"
+              aria-label="Birth Day"
+              min={1}
+              max={31}
+              value={taxpayer.birthDay ?? ''}
+              placeholder="DD"
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                onChange({ birthDay: Number.isFinite(v) ? v : undefined });
+              }}
+              className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
         </div>
 
         <div>
@@ -191,6 +222,135 @@ function TaxpayerProfileCard({
               </option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700">
+            Language of Correspondence
+          </label>
+          <select
+            value={taxpayer.language ?? 'en'}
+            onChange={(e) => onChange({ language: e.target.value as 'en' | 'fr' })}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+          >
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Mailing Address & Contact (for CRA T1 Page 1 & Revenu Québec TP-1) */}
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <div className="text-xs font-semibold text-slate-700">
+          Mailing Address &amp; Identification (Populates CRA T1 Page 1 &amp; Revenu Québec TP-1)
+        </div>
+
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-6">
+          <div className="sm:col-span-4">
+            <label className="block text-[11px] font-medium text-slate-600">
+              Mailing Address (Apt - Number, Street)
+            </label>
+            <input
+              type="text"
+              value={taxpayer.mailingAddress ?? ''}
+              onChange={(e) => onChange({ mailingAddress: e.target.value })}
+              placeholder="e.g. 123 Rue Laurier, Apt 4"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600">PO Box</label>
+            <input
+              type="text"
+              value={taxpayer.poBox ?? ''}
+              onChange={(e) => onChange({ poBox: e.target.value })}
+              placeholder="Optional"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600">RR</label>
+            <input
+              type="text"
+              value={taxpayer.rr ?? ''}
+              onChange={(e) => onChange({ rr: e.target.value })}
+              placeholder="Optional"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-medium text-slate-600">City</label>
+            <input
+              type="text"
+              value={taxpayer.city ?? ''}
+              onChange={(e) => onChange({ city: e.target.value })}
+              placeholder="e.g. Ottawa / Gatineau"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-medium text-slate-600">Prov./Terr.</label>
+            <input
+              type="text"
+              value={taxpayer.mailingProvince ?? ''}
+              onChange={(e) => onChange({ mailingProvince: e.target.value.toUpperCase().slice(0, 2) })}
+              placeholder={taxpayer.residenceProvince}
+              maxLength={2}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 uppercase focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-medium text-slate-600">Postal Code</label>
+            <input
+              type="text"
+              value={taxpayer.postalCode ?? ''}
+              onChange={(e) => onChange({ postalCode: e.target.value.toUpperCase().slice(0, 7) })}
+              placeholder="e.g. K1A 0B1"
+              maxLength={7}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 uppercase tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-medium text-slate-600">Email Address</label>
+            <input
+              type="email"
+              value={taxpayer.email ?? ''}
+              onChange={(e) => onChange({ email: e.target.value })}
+              placeholder="Optional"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-medium text-slate-600">Telephone Number</label>
+            <input
+              type="tel"
+              value={taxpayer.phone ?? ''}
+              onChange={(e) => onChange({ phone: e.target.value })}
+              placeholder="Optional"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-medium text-slate-600">
+              SIN (Optional · Local Only)
+            </label>
+            <input
+              type="text"
+              value={taxpayer.sin ?? ''}
+              onChange={(e) => onChange({ sin: e.target.value.replace(/[^\d\s-]/g, '').slice(0, 11) })}
+              placeholder="000-000-000"
+              maxLength={11}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
         </div>
       </div>
     </div>

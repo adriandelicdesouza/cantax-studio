@@ -12,6 +12,7 @@ import {
   parseTaxDocumentText,
 } from '../index';
 import {
+  buildFilingAudit,
   fillOfficialGovernmentPdfTemplate,
   generateCompleteFilingPackagePdf,
   generateCraT1Pdf,
@@ -61,7 +62,15 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
 
     expect(updated.primary.name).toBe('Alex Tremblay');
     expect(updated.primary.residenceProvince).toBe('QC');
+    expect(updated.primary.mailingAddress).toBe('123 Rue Laurier');
+    expect(updated.primary.city).toBe('Gatineau');
+    expect(updated.primary.postalCode).toBe('J8X 3A1');
     expect(updated.primary.t4Slips).toHaveLength(1);
+
+    const calcRes = calculateHouseholdReturn(updated);
+    const audit = buildFilingAudit(2025, updated.primary, calcRes.primary);
+    expect(audit.filledIdentityCount).toBeGreaterThanOrEqual(7);
+    expect(audit.craLinesPopulated).toBeGreaterThan(5);
     const t4 = updated.primary.t4Slips[0];
     expect(t4.employerName).toBe('Ottawa Tech Corp');
     expect(t4.provinceOfEmployment).toBe('ON');

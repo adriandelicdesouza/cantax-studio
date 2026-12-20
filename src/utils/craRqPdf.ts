@@ -31,9 +31,21 @@ interface LineCoord {
 interface FormIdCoords {
   firstName: PointCoord | null;
   lastName: PointCoord | null;
+  mailingAddress: PointCoord | null;
+  poBox: PointCoord | null;
+  rr: PointCoord | null;
+  city: PointCoord | null;
+  provTerr: PointCoord | null;
+  postalCode: PointCoord | null;
+  email: PointCoord | null;
+  sin: PointCoord | null;
   dob: PointCoord | null;
+  langEn: PointCoord | null;
+  langFr: PointCoord | null;
   province: PointCoord | null;
+  currentProvince: PointCoord | null;
   spouseFirstName: PointCoord | null;
+  spouseSin: PointCoord | null;
   spouseNetIncome: PointCoord | null;
   marital: Record<string, PointCoord>;
 }
@@ -43,6 +55,7 @@ interface FormCoordEntry {
   lines: Record<string, LineCoord>;
   extra: {
     id?: FormIdCoords;
+    phone?: LineCoord;
     surtaxTotal?: LineCoord;
     dividendTaxCredit?: LineCoord;
     taxReduction?: LineCoord;
@@ -164,6 +177,35 @@ function stampCraDollarCents(
   });
 }
 
+export interface SpousePdfMeta {
+  name: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  sin?: string;
+  netIncome: number;
+}
+
+function drawComb(
+  page: PDFPage,
+  fontBold: PDFFont,
+  chars: string,
+  startX: number,
+  y: number,
+  stepX: number,
+  size = 9.5
+): void {
+  for (let i = 0; i < chars.length; i++) {
+    page.drawText(chars[i], {
+      x: startX + i * stepX,
+      y,
+      size,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+}
+
 function stampCraPage1Identity(
   page: PDFPage,
   fontBold: PDFFont,
@@ -171,13 +213,7 @@ function stampCraPage1Identity(
   taxYear: TaxYear,
   packageYear: number,
   taxpayer: TaxpayerInput,
-  spouse?: {
-    name: string;
-    firstName?: string;
-    middleName?: string;
-    lastName?: string;
-    netIncome: number;
-  } | null
+  spouse?: SpousePdfMeta | null
 ): void {
   const { firstAndMiddle, last } = getTaxpayerNameParts(taxpayer);
 
@@ -201,20 +237,98 @@ function stampCraPage1Identity(
     });
   }
 
-  // Birth year into the 4 Year comb boxes under "Date of birth (Year Month Day)"
+  // Mailing address, PO Box, RR, City, Prov./Terr., Postal Code, Email
+  if (taxpayer.mailingAddress?.trim() && idCoords.mailingAddress) {
+    page.drawText(sanitizePdfText(taxpayer.mailingAddress.trim().slice(0, 52)), {
+      x: idCoords.mailingAddress.x + 2,
+      y: idCoords.mailingAddress.y - 13.5,
+      size: 9,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  if (taxpayer.poBox?.trim() && idCoords.poBox) {
+    page.drawText(sanitizePdfText(taxpayer.poBox.trim().slice(0, 22)), {
+      x: idCoords.poBox.x + 2,
+      y: idCoords.poBox.y - 13.5,
+      size: 9,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  if (taxpayer.rr?.trim() && idCoords.rr) {
+    page.drawText(sanitizePdfText(taxpayer.rr.trim().slice(0, 22)), {
+      x: idCoords.rr.x + 2,
+      y: idCoords.rr.y - 13.5,
+      size: 9,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  if (taxpayer.city?.trim() && idCoords.city) {
+    page.drawText(sanitizePdfText(taxpayer.city.trim().slice(0, 24)), {
+      x: idCoords.city.x + 2,
+      y: idCoords.city.y - 14,
+      size: 9,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  const mailProv =
+    taxpayer.mailingProvince?.trim() ||
+    (taxpayer.city?.trim() || taxpayer.mailingAddress?.trim() ? taxpayer.residenceProvince : '');
+  if (mailProv && idCoords.provTerr) {
+    page.drawText(sanitizePdfText(mailProv.toUpperCase().slice(0, 4)), {
+      x: idCoords.provTerr.x + 2,
+      y: idCoords.provTerr.y - 15.5,
+      size: 9,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  // 6-character Postal Code comb
+  const cleanPostal = (taxpayer.postalCode ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
+  if (cleanPostal.length > 0 && idCoords.postalCode) {
+    drawComb(page, fontBold, cleanPostal, idCoords.postalCode.x + 2.5, idCoords.postalCode.y - 16, 11.7, 9);
+  }
+
+  if (taxpayer.email?.trim() && idCoords.email) {
+    page.drawText(sanitizePdfText(taxpayer.email.trim().slice(0, 48)), {
+      x: idCoords.email.x + 2,
+      y: idCoords.email.y - 14,
+      size: 8.5,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  // Optional 9-digit SIN comb
+  const cleanSin = (taxpayer.sin ?? '').replace(/\D/g, '').slice(0, 9);
+  if (cleanSin.length === 9 && idCoords.sin) {
+    drawComb(page, fontBold, cleanSin, idCoords.sin.x + 5, idCoords.sin.y - 35.5, 14.8, 9.5);
+  }
+
+  // Date of birth (YYYY MM DD) into 8-digit comb
   if (taxpayer.birthYear >= 1900 && idCoords.dob) {
-    const yrStr = String(taxpayer.birthYear);
-    const startX = idCoords.dob.x - 20;
+    const yrStr = String(taxpayer.birthYear).padStart(4, '0');
+    const moStr =
+      taxpayer.birthMonth && taxpayer.birthMonth >= 1 && taxpayer.birthMonth <= 12
+        ? String(taxpayer.birthMonth).padStart(2, '0')
+        : '';
+    const dyStr =
+      taxpayer.birthDay && taxpayer.birthDay >= 1 && taxpayer.birthDay <= 31
+        ? String(taxpayer.birthDay).padStart(2, '0')
+        : '';
+    const startX = idCoords.dob.x - 19;
     const y = idCoords.dob.y - 25;
-    for (let i = 0; i < 4; i++) {
-      page.drawText(yrStr[i], {
-        x: startX + i * 11.8,
-        y,
-        size: 9.5,
-        font: fontBold,
-        color: COLOR_STAMP_INK,
-      });
-    }
+    drawComb(page, fontBold, yrStr, startX, y, 11.9, 9.5);
+    if (moStr) drawComb(page, fontBold, moStr, startX + 4 * 11.9 + 1, y, 11.9, 9.5);
+    if (dyStr) drawComb(page, fontBold, dyStr, startX + 6 * 11.9 + 2, y, 11.9, 9.5);
   }
 
   // Marital status checkbox X
@@ -223,6 +337,18 @@ function stampCraPage1Identity(
     page.drawText('X', {
       x: maritalHit.x - 16.5,
       y: maritalHit.y + 0.5,
+      size: 9.5,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  // Language of correspondence checkbox X
+  const langTarget = taxpayer.language === 'fr' ? idCoords.langFr : idCoords.langEn;
+  if (langTarget) {
+    page.drawText('X', {
+      x: langTarget.x - 14.5,
+      y: langTarget.y + 0.5,
       size: 9.5,
       font: fontBold,
       color: COLOR_STAMP_INK,
@@ -241,6 +367,16 @@ function stampCraPage1Identity(
     });
   }
 
+  if (taxpayer.currentProvince?.trim() && idCoords.currentProvince) {
+    page.drawText(sanitizePdfText(taxpayer.currentProvince.trim().slice(0, 30)), {
+      x: idCoords.currentProvince.x + 2,
+      y: idCoords.currentProvince.y - 24,
+      size: 9,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
   // Coupled spouse info
   if (spouse) {
     const spParts = getTaxpayerNameParts(spouse);
@@ -253,12 +389,15 @@ function stampCraPage1Identity(
         color: COLOR_STAMP_INK,
       });
     }
+    const cleanSpSin = (spouse.sin ?? '').replace(/\D/g, '').slice(0, 9);
+    if (cleanSpSin.length === 9 && idCoords.spouseSin) {
+      drawComb(page, fontBold, cleanSpSin, idCoords.spouseSin.x + 4, idCoords.spouseSin.y - 15, 15.1, 9.5);
+    }
     if (idCoords.spouseNetIncome) {
       stampCraDollarCents(page, fontBold, idCoords.spouseNetIncome, spouse.netIncome);
     }
   }
 
-  // Transparent planning notice at top edge (especially if 2026 projected onto 2025 CRA form)
   const note =
     taxYear !== packageYear
       ? `CanTax Studio (${taxYear} estimate populated on latest official ${packageYear} CRA package — Not NETFILE-certified)`
@@ -282,13 +421,7 @@ export async function generateCraT1Pdf(
   result: TaxpayerReturnResult,
   options?: {
     loader?: CraPdfLoader;
-    spouse?: {
-      name: string;
-      firstName?: string;
-      middleName?: string;
-      lastName?: string;
-      netIncome: number;
-    } | null;
+    spouse?: SpousePdfMeta | null;
   }
 ): Promise<Uint8Array> {
   const formId: OfficialCraFormId = taxpayer.residenceProvince === 'QC' ? '5005-r' : '5006-r';
@@ -313,18 +446,56 @@ export async function generateCraT1Pdf(
     );
   }
 
+  // Page 8 Telephone number if provided
+  if (coords?.extra.phone && taxpayer.phone?.trim() && pages[coords.extra.phone.p]) {
+    pages[coords.extra.phone.p].drawText(sanitizePdfText(taxpayer.phone.trim().slice(0, 24)), {
+      x: coords.extra.phone.x + 84,
+      y: coords.extra.phone.y,
+      size: 9,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
   if (coords) {
-    for (const item of result.federal.lines) {
+    const fed = result.federal;
+    for (const item of fed.lines) {
       if (item.amount === 0) continue;
       const loc = coords.lines[item.line];
       if (!loc || !pages[loc.p]) continue;
       stampCraDollarCents(pages[loc.p], fontBold, loc, item.amount);
     }
 
-    // Also populate Line 23400 (Net income before adjustments) and Line 33500/33800 if present
+    // Populate ALL computed CRA T1 intermediate & subtotal lines across Pages 3-8
+    const totalDeductions = Math.max(0, fed.totalIncomeLine15000 - fed.netIncomeLine23600);
+    const creditsBaseSum =
+      fed.bpaAmountLine30000 +
+      fed.ageAmountLine30100 +
+      fed.spousalAmountLine30300 +
+      fed.cppQppBaseCreditLine30800 +
+      fed.eiCreditLine31200 +
+      fed.qpipCreditLine31205 +
+      fed.canadaEmploymentLine31260 +
+      fed.homeBuyersLine31270 +
+      fed.pensionAmountLine31400 +
+      fed.tuitionLine32300 +
+      fed.medicalAmountLine33099;
+    const creditsBeforeDonations = Math.max(
+      0,
+      fed.totalNonRefundableCreditsLine35000 - fed.donationsCreditLine34900
+    );
+
     const extras: [string, number][] = [
-      ['23400', result.federal.netIncomeLine23600],
-      ['33200', result.federal.medicalAmountLine33099],
+      ['12010', fed.grossedUpNonEligibleDividends],
+      ['23300', totalDeductions],
+      ['23400', fed.netIncomeLine23600],
+      ['33200', fed.medicalAmountLine33099],
+      ['33500', creditsBaseSum],
+      ['33800', creditsBeforeDonations],
+      ['40400', fed.grossFederalTax],
+      ['40424', fed.grossFederalTax],
+      ['40600', fed.basicFederalTaxLine42900],
+      ['41700', fed.basicFederalTaxLine42900],
     ];
     for (const [lineCode, amount] of extras) {
       if (amount <= 0) continue;
@@ -618,7 +789,7 @@ class OfficialFormWriter {
 
     this.y -= bannerH + 8;
 
-    const idH = 32;
+    const idH = 58;
     this.page.drawRectangle({
       x: MARGIN_X,
       y: this.y - idH,
@@ -630,40 +801,69 @@ class OfficialFormWriter {
     });
 
     const birthLabel =
-      spec.taxpayer.birthYear >= 1900 ? String(spec.taxpayer.birthYear) : 'Not specified';
+      spec.taxpayer.birthYear >= 1900
+        ? [
+            String(spec.taxpayer.birthYear),
+            spec.taxpayer.birthMonth ? String(spec.taxpayer.birthMonth).padStart(2, '0') : null,
+            spec.taxpayer.birthDay ? String(spec.taxpayer.birthDay).padStart(2, '0') : null,
+          ]
+            .filter(Boolean)
+            .join('-')
+        : 'Not specified';
     const maritalLabel = spec.taxpayer.maritalStatus.replace('_', '-');
 
-    const drawIdField = (label: string, val: string, x: number) => {
+    const drawIdField = (label: string, val: string, x: number, rowOffset = 0) => {
       this.page.drawText(sanitizePdfText(label), {
         x,
-        y: this.y - 11,
-        size: 7,
+        y: this.y - 10 - rowOffset,
+        size: 6.5,
         font: this.fontBold,
         color: COLOR_SLATE_600,
       });
       this.page.drawText(sanitizePdfText(val), {
         x,
-        y: this.y - 24,
-        size: 9,
+        y: this.y - 21 - rowOffset,
+        size: 8.5,
         font: this.fontBold,
         color: COLOR_SLATE_900,
       });
     };
 
     const tpParts = getTaxpayerNameParts(spec.taxpayer);
-    drawIdField(
-      'FIRST / MIDDLE NAME(S)',
-      tpParts.firstAndMiddle || 'Not specified',
-      MARGIN_X + 10
-    );
-    drawIdField('LAST NAME / SURNAME', tpParts.last || 'Not specified', MARGIN_X + 150);
+    drawIdField('FIRST / MIDDLE NAME(S)', tpParts.firstAndMiddle || 'Not specified', MARGIN_X + 10, 0);
+    drawIdField('LAST NAME / SURNAME', tpParts.last || 'Not specified', MARGIN_X + 150, 0);
     drawIdField(
       'DEC 31 RESIDENCE',
       spec.taxpayer.residenceProvince === 'QC' ? 'Quebec (QC)' : 'Ontario (ON)',
-      MARGIN_X + 295
+      MARGIN_X + 295,
+      0
     );
-    drawIdField('BIRTH YEAR', birthLabel, MARGIN_X + 390);
-    drawIdField('MARITAL STATUS', maritalLabel.toUpperCase(), MARGIN_X + 455);
+    drawIdField('DATE OF BIRTH', birthLabel, MARGIN_X + 390, 0);
+    drawIdField('MARITAL', maritalLabel.toUpperCase(), MARGIN_X + 462, 0);
+
+    const addrLine = [
+      spec.taxpayer.mailingAddress,
+      spec.taxpayer.poBox ? `PO Box ${spec.taxpayer.poBox}` : '',
+      spec.taxpayer.rr ? `RR ${spec.taxpayer.rr}` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const cityLine = [
+      spec.taxpayer.city,
+      spec.taxpayer.mailingProvince || (spec.taxpayer.city ? spec.taxpayer.residenceProvince : ''),
+      spec.taxpayer.postalCode,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    drawIdField('MAILING ADDRESS / PO BOX / RR', (addrLine || 'Not specified').slice(0, 44), MARGIN_X + 10, 28);
+    drawIdField('CITY / PROV / POSTAL CODE', (cityLine || 'Not specified').slice(0, 32), MARGIN_X + 250, 28);
+    drawIdField(
+      'LANGUAGE',
+      spec.taxpayer.language === 'fr' ? 'Français' : 'English',
+      MARGIN_X + 462,
+      28
+    );
 
     this.y -= idH + 10;
   }
@@ -960,13 +1160,7 @@ export async function generateCompleteFilingPackagePdf(
   result: TaxpayerReturnResult,
   options?: {
     loader?: CraPdfLoader;
-    spouse?: {
-      name: string;
-      firstName?: string;
-      middleName?: string;
-      lastName?: string;
-      netIncome: number;
-    } | null;
+    spouse?: SpousePdfMeta | null;
   }
 ): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
@@ -1127,6 +1321,153 @@ export async function fillOfficialGovernmentPdfTemplate(
     detectedAgency,
     totalFields: fields.length,
     matchedFields,
+  };
+}
+
+export interface FieldAuditItem {
+  label: string;
+  targetBox: string;
+  value: string;
+  status: 'filled' | 'missing' | 'optional';
+}
+
+export interface FilingAuditSummary {
+  identityItems: FieldAuditItem[];
+  filledIdentityCount: number;
+  totalIdentityCount: number;
+  craLinesPopulated: number;
+  provincialLinesPopulated: number;
+  provincialFormLabel: string;
+  craFormLabel: string;
+}
+
+export function buildFilingAudit(
+  taxYear: TaxYear,
+  taxpayer: TaxpayerInput,
+  result: TaxpayerReturnResult
+): FilingAuditSummary {
+  const parts = getTaxpayerNameParts(taxpayer);
+  const packageYear = resolveOfficialCraPackageYear(taxYear);
+  const craFormId: OfficialCraFormId = taxpayer.residenceProvince === 'QC' ? '5005-r' : '5006-r';
+  const craCoords = CRA_COORDS[`${craFormId}-${packageYear}`];
+
+  const dobStr =
+    taxpayer.birthYear >= 1900
+      ? [
+          String(taxpayer.birthYear),
+          taxpayer.birthMonth ? String(taxpayer.birthMonth).padStart(2, '0') : 'MM?',
+          taxpayer.birthDay ? String(taxpayer.birthDay).padStart(2, '0') : 'DD?',
+        ].join('-')
+      : '';
+
+  const identityItems: FieldAuditItem[] = [
+    {
+      label: 'First & Middle Name(s)',
+      targetBox: 'T1 Page 1 · First name',
+      value: parts.firstAndMiddle,
+      status: parts.firstAndMiddle ? 'filled' : 'missing',
+    },
+    {
+      label: 'Last Name / Surname',
+      targetBox: 'T1 Page 1 · Last name',
+      value: parts.last,
+      status: parts.last ? 'filled' : 'missing',
+    },
+    {
+      label: 'Date of Birth',
+      targetBox: 'T1 Page 1 · YYYY MM DD',
+      value: dobStr,
+      status: taxpayer.birthYear >= 1900 ? 'filled' : 'missing',
+    },
+    {
+      label: 'Dec 31 Province of Residence',
+      targetBox: 'T1 Page 1 · Residence',
+      value: taxpayer.residenceProvince === 'QC' ? 'Quebec (QC)' : 'Ontario (ON)',
+      status: 'filled',
+    },
+    {
+      label: 'Marital Status',
+      targetBox: 'T1 Page 1 · Checkboxes 1–6',
+      value: taxpayer.maritalStatus.replace('_', ' '),
+      status: 'filled',
+    },
+    {
+      label: 'Language of Correspondence',
+      targetBox: 'T1 Page 1 · English / Français',
+      value: taxpayer.language === 'fr' ? 'Français' : 'English',
+      status: 'filled',
+    },
+    {
+      label: 'Mailing Address',
+      targetBox: 'T1 Page 1 · Street / Apt',
+      value: taxpayer.mailingAddress ?? '',
+      status: taxpayer.mailingAddress?.trim() ? 'filled' : 'missing',
+    },
+    {
+      label: 'PO Box / RR',
+      targetBox: 'T1 Page 1 · PO Box & RR',
+      value: [
+        taxpayer.poBox ? `PO Box ${taxpayer.poBox}` : '',
+        taxpayer.rr ? `RR ${taxpayer.rr}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      status: taxpayer.poBox?.trim() || taxpayer.rr?.trim() ? 'filled' : 'optional',
+    },
+    {
+      label: 'City',
+      targetBox: 'T1 Page 1 · City',
+      value: taxpayer.city ?? '',
+      status: taxpayer.city?.trim() ? 'filled' : 'missing',
+    },
+    {
+      label: 'Prov./Terr. & Postal Code',
+      targetBox: 'T1 Page 1 · Prov & 6-char comb',
+      value: [
+        taxpayer.mailingProvince || (taxpayer.city ? taxpayer.residenceProvince : ''),
+        taxpayer.postalCode ?? '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      status: taxpayer.postalCode?.trim() ? 'filled' : 'missing',
+    },
+    {
+      label: 'Email & Telephone',
+      targetBox: 'T1 Page 1 Email / Page 8 Phone',
+      value: [taxpayer.email ?? '', taxpayer.phone ?? ''].filter(Boolean).join(' · '),
+      status: taxpayer.email?.trim() || taxpayer.phone?.trim() ? 'filled' : 'optional',
+    },
+    {
+      label: 'SIN (Optional · Local Only)',
+      targetBox: 'T1 Page 1 · 9-digit SIN comb',
+      value: taxpayer.sin?.replace(/\D/g, '').length === 9 ? '•••-•••-' + taxpayer.sin.replace(/\D/g, '').slice(-3) : '',
+      status: taxpayer.sin?.replace(/\D/g, '').length === 9 ? 'filled' : 'optional',
+    },
+  ];
+
+  const craLinesPopulated = result.federal.lines.filter(
+    (l) => l.amount !== 0 && Boolean(craCoords?.lines[l.line])
+  ).length;
+
+  const provincialLinesPopulated = result.ontario
+    ? result.ontario.lines.filter((l) => l.amount !== 0).length
+    : result.quebec
+      ? result.quebec.lines.filter((l) => l.amount !== 0).length
+      : 0;
+
+  return {
+    identityItems,
+    filledIdentityCount: identityItems.filter((i) => i.status === 'filled').length,
+    totalIdentityCount: identityItems.length,
+    craLinesPopulated,
+    provincialLinesPopulated,
+    craFormLabel:
+      taxpayer.residenceProvince === 'QC'
+        ? `CRA T1 General (5005-R · ${packageYear} official package)`
+        : `CRA T1 General (5006-R · ${packageYear} official package)`,
+    provincialFormLabel: result.ontario
+      ? `Ontario ON428 (5006-C · ${packageYear} official package)`
+      : `Revenu Québec TP-1.D-V (${taxYear} fillable official-line package)`,
   };
 }
 

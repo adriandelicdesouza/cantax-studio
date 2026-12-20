@@ -47,6 +47,13 @@ export interface ParsedDocumentResult {
   detectedFirstName?: string;
   detectedMiddleName?: string;
   detectedLastName?: string;
+  detectedAddress?: string;
+  detectedPoBox?: string;
+  detectedRr?: string;
+  detectedCity?: string;
+  detectedMailingProvince?: string;
+  detectedPostalCode?: string;
+  detectedEmail?: string;
   t4Slips?: T4Slip[];
   rl1Data?: Partial<T4Slip>;
   t4aSlips?: T4ASlip[];
@@ -259,6 +266,60 @@ function detectEmployeeNameParts(text: string): DetectedNameParts | undefined {
   return undefined;
 }
 
+interface DetectedAddressParts {
+  mailingAddress?: string;
+  poBox?: string;
+  rr?: string;
+  city?: string;
+  mailingProvince?: string;
+  postalCode?: string;
+  email?: string;
+}
+
+function detectAddressParts(text: string): DetectedAddressParts {
+  const out: DetectedAddressParts = {};
+
+  const postalM = text.match(/\b([ABCEGHJKLMNPRSTVXY]\d[ABCEGHJKLMNPRSTVWXYZ])\s?(\d[ABCEGHJKLMNPRSTVWXYZ]\d)\b/i);
+  if (postalM) {
+    out.postalCode = `${postalM[1].toUpperCase()} ${postalM[2].toUpperCase()}`;
+  }
+
+  const poM = text.match(/\b(?:P\.?\s*O\.?\s*Box|C\.?\s*P\.?)\s*[:#-]?\s*([A-Za-z0-9-]{1,15})/i);
+  if (poM) out.poBox = poM[1].trim();
+
+  const rrM = text.match(/\bR\.?\s*R\.?\s*[:#-]?\s*(\d{1,4})\b/i);
+  if (rrM) out.rr = rrM[1].trim();
+
+  const emailM = text.match(/\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/);
+  if (emailM) out.email = emailM[1].trim();
+
+  // Match "City, ON K1A 0B1" or "City QC J8X 3A1"
+  const cityProvM = text.match(
+    /(?:^|\n|,)\s*([A-Za-zÀ-ÿ'’.\- ]{2,35}?),?\s+(ON|QC|AB|BC|MB|NB|NL|NS|NT|NU|PE|SK|YT)\s+[ABCEGHJKLMNPRSTVXY]\d[ABCEGHJKLMNPRSTVWXYZ]\s?\d[ABCEGHJKLMNPRSTVWXYZ]\d\b/i
+  );
+  if (cityProvM) {
+    out.city = cityProvM[1].trim();
+    out.mailingProvince = cityProvM[2].toUpperCase();
+  }
+
+  // Match street address line right before city/postal or labeled Mailing address
+  const addrM = text.match(
+    /(?:mailing\s+address|address|adresse)[^\n:]{0,25}[:\n]\s*([^\n]{5,80})/i
+  );
+  if (addrM) {
+    out.mailingAddress = addrM[1].trim();
+  } else if (cityProvM) {
+    const streetBeforeCity = text.match(
+      /(?:^|\n)\s*(\d{1,6}(?:-\d{1,5})?\s+[A-Za-zÀ-ÿ0-9'’.\- ]{3,55})(?:,|\n)\s*[A-Za-zÀ-ÿ'’.\- ]{2,35},?\s+(?:ON|QC|AB|BC|MB|NB|NL|NS|NT|NU|PE|SK|YT)\s+[ABCEGHJKLMNPRSTVXY]\d/i
+    );
+    if (streetBeforeCity) {
+      out.mailingAddress = streetBeforeCity[1].trim();
+    }
+  }
+
+  return out;
+}
+
 function fmtCad(n: number): string {
   return `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -428,7 +489,11 @@ function parseT4(
 
   const employeeNameParts = detectEmployeeNameParts(text);
   const residenceProvince = detectResidenceProvinceFromText(text);
+  const addrParts = detectAddressParts(text);
   if (employeeNameParts) fields.unshift({ label: 'Employee', value: employeeNameParts.fullName });
+  if (addrParts.mailingAddress) fields.push({ label: 'Address', value: addrParts.mailingAddress });
+  if (addrParts.city) fields.push({ label: 'City', value: addrParts.city });
+  if (addrParts.postalCode) fields.push({ label: 'Postal Code', value: addrParts.postalCode });
   if (residenceProvince) fields.push({ label: 'Detected Residence', value: residenceProvince });
 
   return {
@@ -443,6 +508,13 @@ function parseT4(
     detectedFirstName: employeeNameParts?.firstName,
     detectedMiddleName: employeeNameParts?.middleName,
     detectedLastName: employeeNameParts?.lastName,
+    detectedAddress: addrParts.mailingAddress,
+    detectedPoBox: addrParts.poBox,
+    detectedRr: addrParts.rr,
+    detectedCity: addrParts.city,
+    detectedMailingProvince: addrParts.mailingProvince,
+    detectedPostalCode: addrParts.postalCode,
+    detectedEmail: addrParts.email,
     t4Slips: [slip],
     warnings: [],
     extractedFields: fields,
@@ -515,6 +587,7 @@ function parseRL1(
 
   const rl1Employee = detectEmployeeNameParts(text);
   const rl1Prov = detectResidenceProvinceFromText(text);
+  const rl1Addr = detectAddressParts(text);
 
   return {
     id: `doc-rl1-${Date.now()}-${suffix}`,
@@ -528,6 +601,13 @@ function parseRL1(
     detectedFirstName: rl1Employee?.firstName,
     detectedMiddleName: rl1Employee?.middleName,
     detectedLastName: rl1Employee?.lastName,
+    detectedAddress: rl1Addr.mailingAddress,
+    detectedPoBox: rl1Addr.poBox,
+    detectedRr: rl1Addr.rr,
+    detectedCity: rl1Addr.city,
+    detectedMailingProvince: rl1Addr.mailingProvince,
+    detectedPostalCode: rl1Addr.postalCode,
+    detectedEmail: rl1Addr.email,
     rl1Data,
     warnings: [],
     extractedFields: fields,
@@ -1132,6 +1212,15 @@ export function applyParsedDocumentsToHousehold(
       tp.lastName = last;
       tp.name = doc.detectedName || [first, middle, last].filter(Boolean).join(' ');
     }
+    if (!tp.mailingAddress && doc.detectedAddress) tp.mailingAddress = doc.detectedAddress;
+    if (!tp.poBox && doc.detectedPoBox) tp.poBox = doc.detectedPoBox;
+    if (!tp.rr && doc.detectedRr) tp.rr = doc.detectedRr;
+    if (!tp.city && doc.detectedCity) tp.city = doc.detectedCity;
+    if (!tp.mailingProvince && doc.detectedMailingProvince) {
+      tp.mailingProvince = doc.detectedMailingProvince;
+    }
+    if (!tp.postalCode && doc.detectedPostalCode) tp.postalCode = doc.detectedPostalCode;
+    if (!tp.email && doc.detectedEmail) tp.email = doc.detectedEmail;
     if (doc.detectedProvince && tp.t4Slips.length === 0 && !tp.name) {
       tp.residenceProvince = doc.detectedProvince;
     } else if (doc.detectedProvince && household.primary.t4Slips.length === 0 && target === 'primary') {
