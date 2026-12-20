@@ -24,6 +24,7 @@ import {
 import { CrossProvinceStep } from './components/CrossProvinceStep';
 import { DeductionsCreditsStep } from './components/DeductionsCreditsStep';
 import { Header } from './components/Header';
+import { LegalPrivacyModal, type LegalModalTab } from './components/LegalPrivacyModal';
 import { OptimizerStep } from './components/OptimizerStep';
 import { ProfileStep } from './components/ProfileStep';
 import { RefundSidebar } from './components/RefundSidebar';
@@ -31,6 +32,7 @@ import { SlipsStep } from './components/SlipsStep';
 import { SummaryReportStep } from './components/SummaryReportStep';
 import { WelcomeStep } from './components/WelcomeStep';
 import {
+  STORAGE_KEY,
   exportHouseholdJson,
   loadHouseholdState,
   parseImportedHouseholdJson,
@@ -62,6 +64,7 @@ export default function App() {
   const [recentImportResults, setRecentImportResults] = useState<ParsedDocumentResult[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('blank');
   const [activeStep, setActiveStep] = useState<StepId>('welcome');
+  const [legalModalTab, setLegalModalTab] = useState<LegalModalTab | null>(null);
   const [toast, setToast] = useState<{ tone: 'info' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
@@ -106,6 +109,24 @@ export default function App() {
     setRecentImportResults([]);
     setSelectedPresetId('blank');
     setToast({ tone: 'info', message: 'Reset to a blank return.' });
+  };
+
+  const handleEraseLocalData = () => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem('cantax_studio_v1');
+    } catch {
+      // Ignore storage errors
+    }
+    setPreviousHousehold(null);
+    setRecentImportResults([]);
+    setHousehold(createBlankHousehold());
+    setSelectedPresetId('blank');
+    setActiveStep('welcome');
+    setToast({
+      tone: 'info',
+      message: 'Erased all CanTax Studio data saved in this browser.',
+    });
   };
 
   const handleApplyDocuments = (
@@ -165,6 +186,7 @@ export default function App() {
         onExportJson={() => exportHouseholdJson(household)}
         onImportJson={handleImportJson}
         onPrint={handlePrint}
+        onOpenPrivacyInfo={() => setLegalModalTab('how-it-works')}
       />
 
       {toast && (
@@ -226,6 +248,7 @@ export default function App() {
                 onUndo={handleUndoAutofill}
                 onStartManual={() => setActiveStep('profile')}
                 onContinueToReview={() => setActiveStep('profile')}
+                onOpenPrivacyInfo={() => setLegalModalTab('how-it-works')}
               />
             )}
             {activeStep !== 'welcome' &&
@@ -311,15 +334,57 @@ export default function App() {
         </div>
       </main>
 
-      {/* Persistent Disclaimer Footer */}
+      {/* Persistent Disclaimer & Legal Footer */}
       <footer className="no-print border-t border-slate-200 bg-white py-4">
-        <div className="mx-auto max-w-7xl px-4 text-center text-xs text-slate-500 sm:px-6">
-          <strong>CanTax Studio</strong> runs 100% locally in your browser with zero backend, zero
-          telemetry, and zero network calls. This tool is for Canadian personal income tax
-          estimation and planning (ON &amp; QC, 2023–2026) and is <strong>not</strong> CRA NETFILE
-          or Revenu Québec NetFile certified filing software.
+        <div className="mx-auto max-w-7xl space-y-2 px-4 text-center text-xs text-slate-500 sm:px-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-semibold text-slate-700">
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('how-it-works')}
+              className="hover:text-indigo-700 hover:underline"
+            >
+              How Privacy Works
+            </button>
+            <span className="text-slate-300">·</span>
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('privacy')}
+              className="hover:text-indigo-700 hover:underline"
+            >
+              Privacy Policy
+            </button>
+            <span className="text-slate-300">·</span>
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('terms')}
+              className="hover:text-indigo-700 hover:underline"
+            >
+              Terms of Service
+            </button>
+            <span className="text-slate-300">·</span>
+            <button
+              type="button"
+              onClick={() => setLegalModalTab('legal')}
+              className="hover:text-indigo-700 hover:underline"
+            >
+              Legal &amp; Tax Disclaimer
+            </button>
+          </div>
+          <p>
+            <strong>CanTax Studio</strong> runs 100% locally in your browser with zero backend,
+            zero telemetry, and zero uploads. This tool is for Canadian personal income tax
+            estimation and planning (ON &amp; QC, 2023–2026) and is <strong>not</strong> CRA
+            NETFILE or Revenu Québec NetFile certified filing software.
+          </p>
         </div>
       </footer>
+
+      <LegalPrivacyModal
+        openTab={legalModalTab}
+        onSelectTab={setLegalModalTab}
+        onClose={() => setLegalModalTab(null)}
+        onEraseLocalData={handleEraseLocalData}
+      />
     </div>
   );
 }

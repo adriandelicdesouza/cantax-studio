@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import {
   Calculator,
   Download,
+  HelpCircle,
   Printer,
   RotateCcw,
   ShieldCheck,
@@ -21,6 +22,7 @@ interface HeaderProps {
   onExportJson: () => void;
   onImportJson: (raw: string) => void;
   onPrint: () => void;
+  onOpenPrivacyInfo: () => void;
 }
 
 export function Header({
@@ -33,6 +35,7 @@ export function Header({
   onExportJson,
   onImportJson,
   onPrint,
+  onOpenPrivacyInfo,
 }: HeaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -63,10 +66,19 @@ export function Header({
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              100% Local &amp; Private
-            </span>
+            <button
+              type="button"
+              onClick={onOpenPrivacyInfo}
+              title="Learn how CanTax Studio keeps your data 100% private on your device"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              <span>100% Local &amp; Private</span>
+              <span className="inline-flex items-center gap-0.5 border-l border-emerald-200 pl-1.5 text-[11px] font-semibold text-emerald-700 underline decoration-emerald-400 underline-offset-2">
+                <HelpCircle className="h-3 w-3" />
+                Learn more
+              </span>
+            </button>
           </div>
 
           {/* Controls */}

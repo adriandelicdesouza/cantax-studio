@@ -1,4 +1,4 @@
-import { ArrowRight, FileEdit, FileUp, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, FileEdit, FileUp, HelpCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import type { HouseholdInput, ParsedDocumentResult } from '../engine';
 import { DocumentDropzone } from './DocumentDropzone';
 
@@ -11,6 +11,7 @@ interface WelcomeStepProps {
   onUndo: () => void;
   onStartManual: () => void;
   onContinueToReview: () => void;
+  onOpenPrivacyInfo: () => void;
 }
 
 export function WelcomeStep({
@@ -22,6 +23,7 @@ export function WelcomeStep({
   onUndo,
   onStartManual,
   onContinueToReview,
+  onOpenPrivacyInfo,
 }: WelcomeStepProps) {
   const hasImportedDocs = recentResults.some((d) => d.docType !== 'UNKNOWN');
 
@@ -29,10 +31,18 @@ export function WelcomeStep({
     <div className="space-y-6">
       {/* Hero */}
       <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-white p-6 shadow-xs">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          100% Local &amp; Private · Zero Uploads
-        </div>
+        <button
+          type="button"
+          onClick={onOpenPrivacyInfo}
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100"
+        >
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+          <span>100% Local &amp; Private · Zero Uploads</span>
+          <span className="inline-flex items-center gap-0.5 border-l border-emerald-200 pl-2 text-emerald-700 underline decoration-emerald-400 underline-offset-2">
+            <HelpCircle className="h-3.5 w-3.5" />
+            How it works
+          </span>
+        </button>
         <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
           Welcome to CanTax Studio
         </h2>
