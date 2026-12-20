@@ -174,6 +174,55 @@ function detectEntityName(text: string, fallback: string, labels: RegExp[]): str
   return fallback;
 }
 
+function detectResidenceProvinceFromText(text: string): Province | undefined {
+  // Check explicit Canadian postal code prefix in employee/taxpayer address (G/H/J = QC; K/L/M/N/P = ON)
+  const postalMatch = text.match(/\b([GHJKLMNP])\d[A-Z]\s?\d[A-Z]\d\b/i);
+  if (postalMatch) {
+    const firstLetter = postalMatch[1].toUpperCase();
+    if (firstLetter === 'G' || firstLetter === 'H' || firstLetter === 'J') return 'QC';
+    return 'ON';
+  }
+  if (/\b(?:ottawa|toronto|mississauga|hamilton|london|kitchener|waterloo|kingston|windsor)\s*,?\s*(?:ON|Ontario)\b/i.test(text)) {
+    return 'ON';
+  }
+  if (/\b(?:gatineau|montr[ée]al|qu[ée]bec|laval|longueuil|sherbrooke|trois-rivi[èe]res)\s*,?\s*(?:QC|Qu[ée]bec)\b/i.test(text)) {
+    return 'QC';
+  }
+  if (/province\s+of\s+residence[^\n]{0,30}\b(QC|Qu[ée]bec)\b/i.test(text)) return 'QC';
+  if (/province\s+of\s+residence[^\n]{0,30}\b(ON|Ontario)\b/i.test(text)) return 'ON';
+  return undefined;
+}
+
+function detectEmployeeFullName(text: string): string | undefined {
+  // Pattern 1: Explicit Last name + First name fields (standard CRA T4 layout)
+  const lastM = text.match(/(?:last\s+name|nom\s+de\s+famille)[^\n:]{0,20}[:\n]\s*([A-Za-zÀ-ÿ'’\- ]{2,40})/i);
+  const firstM = text.match(/(?:first\s+name|pr[ée]nom)[^\n:]{0,20}[:\n]\s*([A-Za-zÀ-ÿ'’\- ]{2,40})/i);
+  if (firstM?.[1] && lastM?.[1]) {
+    const first = firstM[1].replace(/\s+/g, ' ').trim();
+    const last = lastM[1].replace(/\s+/g, ' ').trim();
+    if (first.length >= 2 && last.length >= 2 && !/initial|name|nom/i.test(first)) {
+      return `${first} ${last}`;
+    }
+  }
+
+  // Pattern 2: Single Employee's name / Recipient's name line
+  const single = detectEntityName(text, '', [
+    /employee['’]?s?\s+name[^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
+    /nom\s+de\s+l['’]employ[ée][^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
+    /recipient['’]?s?\s+name[^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
+    /taxpayer['’]?s?\s+name[^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
+  ]);
+  if (single) {
+    // Handle "LAST, FIRST" format cleanly
+    if (single.includes(',')) {
+      const [l, f] = single.split(',').map((s) => s.trim());
+      if (f && l) return `${f} ${l}`;
+    }
+    return single;
+  }
+  return undefined;
+}
+
 function fmtCad(n: number): string {
   return `$${n.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -341,10 +390,10 @@ function parseT4(
   if (box20 > 0) fields.push({ label: 'RPP (Box 20)', value: fmtCad(box20) });
   if (box44 > 0) fields.push({ label: 'Union Dues (Box 44)', value: fmtCad(box44) });
 
-  const employeeName = detectEntityName(text, '', [
-    /employee['’]?s?\s+name[^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
-    /nom\s+de\s+l['’]employ[ée][^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
-  ]);
+  const employeeName = detectEmployeeFullName(text);
+  const residenceProvince = detectResidenceProvinceFromText(text);
+  if (employeeName) fields.unshift({ label: 'Employee', value: employeeName });
+  if (residenceProvince) fields.push({ label: 'Detected Residence', value: residenceProvince });
 
   return {
     id: `doc-t4-${Date.now()}-${suffix}`,
@@ -353,7 +402,8 @@ function parseT4(
     label: `T4 — ${employerName} (${fmtCad(box14)})`,
     confidence: box14 > 0 && (box22 > 0 || box16 > 0 || box17 > 0) ? 'high' : 'medium',
     detectedTaxYear: detectTaxYear(text, fileName),
-    detectedName: employeeName || undefined,
+    detectedProvince: residenceProvince,
+    detectedName: employeeName,
     t4Slips: [slip],
     warnings: [],
     extractedFields: fields,
@@ -424,6 +474,9 @@ function parseRL1(
   if (boxH > 0) fields.push({ label: 'RL-1 Box H (QPIP)', value: fmtCad(boxH) });
   if (boxJ > 0) fields.push({ label: 'RL-1 Box J (Health Plan)', value: fmtCad(boxJ) });
 
+  const rl1Employee = detectEmployeeFullName(text);
+  const rl1Prov = detectResidenceProvinceFromText(text);
+
   return {
     id: `doc-rl1-${Date.now()}-${suffix}`,
     fileName,
@@ -431,6 +484,8 @@ function parseRL1(
     label: `Relevé 1 (RL-1) — ${employerName} (Box E: ${fmtCad(boxE)})`,
     confidence: boxE > 0 || boxA > 0 ? 'high' : 'medium',
     detectedTaxYear: detectTaxYear(text, fileName),
+    detectedProvince: rl1Prov,
+    detectedName: rl1Employee,
     rl1Data,
     warnings: [],
     extractedFields: fields,
@@ -1028,6 +1083,11 @@ export function applyParsedDocumentsToHousehold(
     }
     if (!tp.name && doc.detectedName) {
       tp.name = doc.detectedName;
+    }
+    if (doc.detectedProvince && tp.t4Slips.length === 0 && !tp.name) {
+      tp.residenceProvince = doc.detectedProvince;
+    } else if (doc.detectedProvince && household.primary.t4Slips.length === 0 && target === 'primary') {
+      tp.residenceProvince = doc.detectedProvince;
     }
     if (doc.t4Slips?.length) {
       tp.t4Slips.push(...doc.t4Slips);

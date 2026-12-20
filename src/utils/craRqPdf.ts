@@ -80,7 +80,7 @@ export async function defaultBrowserCraLoader(
   return new Uint8Array(await res.arrayBuffer());
 }
 
-const COLOR_STAMP_INK = rgb(0.06, 0.16, 0.45);
+const COLOR_STAMP_INK = rgb(0, 0, 0);
 const COLOR_CRA_NAVY = rgb(0.11, 0.17, 0.29);
 const COLOR_RQ_BLUE = rgb(0.05, 0.31, 0.56);
 const COLOR_SLATE_900 = rgb(0.07, 0.1, 0.16);

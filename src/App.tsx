@@ -5,6 +5,7 @@ import {
   ChevronRight,
   FileSpreadsheet,
   FileText,
+  Home,
   PiggyBank,
   Sparkles,
   UserCheck,
@@ -22,13 +23,13 @@ import {
 } from './engine';
 import { CrossProvinceStep } from './components/CrossProvinceStep';
 import { DeductionsCreditsStep } from './components/DeductionsCreditsStep';
-import { DocumentDropzone } from './components/DocumentDropzone';
 import { Header } from './components/Header';
 import { OptimizerStep } from './components/OptimizerStep';
 import { ProfileStep } from './components/ProfileStep';
 import { RefundSidebar } from './components/RefundSidebar';
 import { SlipsStep } from './components/SlipsStep';
 import { SummaryReportStep } from './components/SummaryReportStep';
+import { WelcomeStep } from './components/WelcomeStep';
 import {
   exportHouseholdJson,
   loadHouseholdState,
@@ -37,6 +38,7 @@ import {
 } from './utils/storage';
 
 type StepId =
+  | 'welcome'
   | 'profile'
   | 'slips'
   | 'deductions'
@@ -45,17 +47,13 @@ type StepId =
   | 'summary';
 
 const STEPS: { id: StepId; label: string; shortLabel: string; icon: typeof UserCheck }[] = [
-  { id: 'profile', label: '1. Profile & Residency', shortLabel: 'Profile', icon: UserCheck },
-  { id: 'slips', label: '2. Income Slips', shortLabel: 'Slips', icon: FileSpreadsheet },
-  { id: 'deductions', label: '3. Deductions & Credits', shortLabel: 'Deductions', icon: PiggyBank },
-  {
-    id: 'cross-province',
-    label: '4. Cross-Province Lab',
-    shortLabel: 'ON ↔ QC',
-    icon: ArrowLeftRight,
-  },
-  { id: 'optimizer', label: '5. Optimizer & Years', shortLabel: 'Optimizer', icon: Sparkles },
-  { id: 'summary', label: '6. Filing Summary', shortLabel: 'Summary', icon: FileText },
+  { id: 'welcome', label: 'Start', shortLabel: 'Start', icon: Home },
+  { id: 'profile', label: '1. Profile', shortLabel: 'Profile', icon: UserCheck },
+  { id: 'slips', label: '2. Slips', shortLabel: 'Slips', icon: FileSpreadsheet },
+  { id: 'deductions', label: '3. Deductions', shortLabel: 'Deductions', icon: PiggyBank },
+  { id: 'cross-province', label: '4. ON ↔ QC', shortLabel: 'ON ↔ QC', icon: ArrowLeftRight },
+  { id: 'optimizer', label: '5. Optimizer', shortLabel: 'Optimizer', icon: Sparkles },
+  { id: 'summary', label: '6. Summary', shortLabel: 'Summary', icon: FileText },
 ];
 
 export default function App() {
@@ -63,7 +61,7 @@ export default function App() {
   const [previousHousehold, setPreviousHousehold] = useState<HouseholdInput | null>(null);
   const [recentImportResults, setRecentImportResults] = useState<ParsedDocumentResult[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('blank');
-  const [activeStep, setActiveStep] = useState<StepId>('profile');
+  const [activeStep, setActiveStep] = useState<StepId>('welcome');
   const [toast, setToast] = useState<{ tone: 'info' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
@@ -189,7 +187,7 @@ export default function App() {
         className="no-print border-b border-slate-200 bg-white"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-3 gap-1 py-2 sm:grid-cols-6">
+          <div className="grid grid-cols-4 gap-1 py-2 sm:grid-cols-7">
             {STEPS.map((step) => {
               const Icon = step.icon;
               const isActive = activeStep === step.id;
@@ -218,18 +216,37 @@ export default function App() {
       <main className="print-layout-block print-page-shell mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         <div className="print-layout-block grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="print-layout-block min-w-0 lg:col-span-8">
+            {activeStep === 'welcome' && (
+              <WelcomeStep
+                household={household}
+                recentResults={recentImportResults}
+                onChangeRecentResults={setRecentImportResults}
+                onApplyDocuments={handleApplyDocuments}
+                canUndo={previousHousehold !== null}
+                onUndo={handleUndoAutofill}
+                onStartManual={() => setActiveStep('profile')}
+                onContinueToReview={() => setActiveStep('profile')}
+              />
+            )}
+            {activeStep !== 'welcome' &&
+              activeStep !== 'summary' &&
+              recentImportResults.some((d) => d.docType !== 'UNKNOWN') && (
+                <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2 text-xs text-emerald-900">
+                  <span>
+                    Autofilled from {recentImportResults.filter((d) => d.docType !== 'UNKNOWN').length}{' '}
+                    imported document(s) — verify or override any field below, then continue.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveStep('welcome')}
+                    className="font-semibold text-emerald-800 underline hover:text-emerald-950"
+                  >
+                    Add more docs
+                  </button>
+                </div>
+              )}
             {activeStep === 'profile' && (
-              <>
-                <DocumentDropzone
-                  household={household}
-                  recentResults={recentImportResults}
-                  onChangeRecentResults={setRecentImportResults}
-                  onApplyDocuments={handleApplyDocuments}
-                  canUndo={previousHousehold !== null}
-                  onUndo={handleUndoAutofill}
-                />
-                <ProfileStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />
-              </>
+              <ProfileStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />
             )}
             {activeStep === 'slips' && (
               <SlipsStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />

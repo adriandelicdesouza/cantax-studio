@@ -33,6 +33,9 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
       T4 Statement of Remuneration Paid
       Tax Year: 2025
       Employer's name: Ottawa Tech Corp
+      Last name: Tremblay
+      First name: Alex
+      123 Rue Laurier, Gatineau QC J8X 3A1
       Box 10 Province of employment: ON
       Box 14 Employment income: $98,000.00
       Box 16 Employee's CPP contributions: $4,034.10
@@ -47,12 +50,16 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
     expect(parsed).toHaveLength(1);
     expect(parsed[0].docType).toBe('T4');
     expect(parsed[0].detectedTaxYear).toBe(2025);
+    expect(parsed[0].detectedName).toBe('Alex Tremblay');
+    expect(parsed[0].detectedProvince).toBe('QC');
 
     const blank = createBlankHousehold();
     const updated = applyParsedDocumentsToHousehold(blank, parsed, 'primary', {
       updateTaxYear: true,
     });
 
+    expect(updated.primary.name).toBe('Alex Tremblay');
+    expect(updated.primary.residenceProvince).toBe('QC');
     expect(updated.primary.t4Slips).toHaveLength(1);
     const t4 = updated.primary.t4Slips[0];
     expect(t4.employerName).toBe('Ottawa Tech Corp');
