@@ -8,3 +8,4 @@ export * from './quebec';
 export * from './calculator';
 export * from './optimizer';
 export * from './presets';
+export * from './slipParser';

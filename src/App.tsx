@@ -10,16 +10,19 @@ import {
   UserCheck,
 } from 'lucide-react';
 import {
+  applyParsedDocumentsToHousehold,
   calculateHouseholdReturn,
   createBlankHousehold,
   getPresetById,
   type HouseholdInput,
   type OptimizationSettings,
+  type ParsedDocumentResult,
   type TaxYear,
   type TaxpayerInput,
 } from './engine';
 import { CrossProvinceStep } from './components/CrossProvinceStep';
 import { DeductionsCreditsStep } from './components/DeductionsCreditsStep';
+import { DocumentDropzone } from './components/DocumentDropzone';
 import { Header } from './components/Header';
 import { OptimizerStep } from './components/OptimizerStep';
 import { ProfileStep } from './components/ProfileStep';
@@ -57,6 +60,7 @@ const STEPS: { id: StepId; label: string; shortLabel: string; icon: typeof UserC
 
 export default function App() {
   const [household, setHousehold] = useState<HouseholdInput>(() => loadHouseholdState());
+  const [previousHousehold, setPreviousHousehold] = useState<HouseholdInput | null>(null);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('blank');
   const [activeStep, setActiveStep] = useState<StepId>('profile');
   const [toast, setToast] = useState<{ tone: 'info' | 'error'; message: string } | null>(null);
@@ -98,9 +102,32 @@ export default function App() {
   };
 
   const handleResetBlank = () => {
+    setPreviousHousehold(household);
     setHousehold(createBlankHousehold());
     setSelectedPresetId('blank');
     setToast({ tone: 'info', message: 'Reset to a blank return.' });
+  };
+
+  const handleApplyDocuments = (
+    docs: ParsedDocumentResult[],
+    target: 'primary' | 'spouse'
+  ) => {
+    setPreviousHousehold(household);
+    setHousehold((prev) =>
+      applyParsedDocumentsToHousehold(prev, docs, target, { updateTaxYear: true })
+    );
+    setSelectedPresetId('custom');
+    setToast({
+      tone: 'info',
+      message: `Autofilled ${docs.length} document${docs.length > 1 ? 's' : ''} into CanTax Studio.`,
+    });
+  };
+
+  const handleUndoAutofill = () => {
+    if (!previousHousehold) return;
+    setHousehold(previousHousehold);
+    setPreviousHousehold(null);
+    setToast({ tone: 'info', message: 'Reverted last autofill.' });
   };
 
   const handleApplyOptimization = (opt: OptimizationSettings) => {
@@ -189,6 +216,14 @@ export default function App() {
       <main className="print-layout-block print-page-shell mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         <div className="print-layout-block grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="print-layout-block min-w-0 lg:col-span-8">
+            {activeStep !== 'summary' && (
+              <DocumentDropzone
+                household={household}
+                onApplyDocuments={handleApplyDocuments}
+                canUndo={previousHousehold !== null}
+                onUndo={handleUndoAutofill}
+              />
+            )}
             {activeStep === 'profile' && (
               <ProfileStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />
             )}

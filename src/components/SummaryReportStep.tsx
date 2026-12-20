@@ -1,6 +1,24 @@
-import { useMemo, useState } from 'react';
-import { Download, Printer, Search } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Download,
+  FileDown,
+  FileUp,
+  Loader2,
+  Printer,
+  Search,
+} from 'lucide-react';
 import type { HouseholdInput, HouseholdReturnResult, LineItem } from '../engine';
+import {
+  downloadPdfBytes,
+  fillOfficialGovernmentPdfTemplate,
+  generateCompleteFilingPackagePdf,
+  generateCraT1Pdf,
+  generateCrossProvinceSchedulesPdf,
+  generateOntarioON428Pdf,
+  generateQuebecTP1Pdf,
+  type OfficialTemplateFillResult,
+} from '../utils/craRqPdf';
 import { formatCurrency } from '../utils/format';
 
 interface SummaryReportStepProps {
@@ -135,11 +153,82 @@ export function SummaryReportStep({
   const [search, setSearch] = useState('');
   const [hideZeros, setHideZeros] = useState(true);
   const [formFilter, setFormFilter] = useState<'all' | 'federal' | 'provincial'>('all');
+  const [pdfBusy, setPdfBusy] = useState<string | null>(null);
+  const [templateStatus, setTemplateStatus] = useState<{
+    tone: 'ok' | 'warn';
+    message: string;
+  } | null>(null);
+  const [templateDragging, setTemplateDragging] = useState(false);
+  const templateInputRef = useRef<HTMLInputElement>(null);
 
   const who: 'primary' | 'spouse' =
     household.filingMode === 'coupled' ? activePerson : 'primary';
   const tpInput = who === 'primary' ? household.primary : household.spouse;
   const tpRes = who === 'primary' ? result.primary : result.spouse!;
+  const safeName = (tpInput.name || (who === 'primary' ? 'primary' : 'spouse'))
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'taxpayer';
+
+  const handleGeneratePdf = async (
+    kind: 'package' | 't1' | 'on428' | 'tp1' | 'cross'
+  ) => {
+    setPdfBusy(kind);
+    try {
+      if (kind === 'package') {
+        const bytes = await generateCompleteFilingPackagePdf(result.taxYear, tpInput, tpRes);
+        downloadPdfBytes(bytes, `cantax-${result.taxYear}-${safeName}-filing-package.pdf`);
+      } else if (kind === 't1') {
+        const formCode = tpRes.residenceProvince === 'QC' ? '5005-R' : '5006-R';
+        const bytes = await generateCraT1Pdf(result.taxYear, tpInput, tpRes);
+        downloadPdfBytes(bytes, `CRA-T1-${formCode}-${result.taxYear}-${safeName}.pdf`);
+      } else if (kind === 'on428') {
+        const bytes = await generateOntarioON428Pdf(result.taxYear, tpInput, tpRes);
+        downloadPdfBytes(bytes, `CRA-ON428-5006-C-${result.taxYear}-${safeName}.pdf`);
+      } else if (kind === 'tp1') {
+        const bytes = await generateQuebecTP1Pdf(result.taxYear, tpInput, tpRes);
+        downloadPdfBytes(bytes, `RevenuQuebec-TP1-${result.taxYear}-${safeName}.pdf`);
+      } else if (kind === 'cross') {
+        const bytes = await generateCrossProvinceSchedulesPdf(result.taxYear, tpInput, tpRes);
+        downloadPdfBytes(bytes, `RC381-ScheduleR-${result.taxYear}-${safeName}.pdf`);
+      }
+    } finally {
+      setPdfBusy(null);
+    }
+  };
+
+  const handleOfficialTemplateFile = async (file: File) => {
+    setPdfBusy('template');
+    setTemplateStatus(null);
+    try {
+      const buf = await file.arrayBuffer();
+      const fillResult: OfficialTemplateFillResult = await fillOfficialGovernmentPdfTemplate(
+        buf,
+        result.taxYear,
+        tpInput,
+        tpRes
+      );
+      downloadPdfBytes(fillResult.pdfBytes, `filled-${file.name}`);
+      if (fillResult.matchedFields.length > 0) {
+        setTemplateStatus({
+          tone: 'ok',
+          message: `Filled ${fillResult.matchedFields.length} of ${fillResult.totalFields} AcroForm fields (${fillResult.detectedAgency} template) and downloaded filled-${file.name}.`,
+        });
+      } else {
+        setTemplateStatus({
+          tone: 'warn',
+          message: `Downloaded copy of ${file.name}, but found 0 standard CRA/RQ line-number AcroForm fields (${fillResult.totalFields} total fields). Some government PDFs use XFA instead of AcroForm — use the instant fillable CRA/RQ PDFs above instead.`,
+        });
+      }
+    } catch {
+      setTemplateStatus({
+        tone: 'warn',
+        message: 'Could not read that PDF as a fillable AcroForm template. Use the built-in CRA/RQ PDF generators above.',
+      });
+    } finally {
+      setPdfBusy(null);
+    }
+  };
 
   return (
     <table className="print-frame-table w-full">
@@ -192,6 +281,166 @@ export function SummaryReportStep({
             <Printer className="h-3.5 w-3.5" /> Print / Save PDF
           </button>
         </div>
+      </div>
+
+      {/* Official CRA & Revenu Québec Fillable PDF Export Panel */}
+      <div className="no-print rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-white p-5 shadow-xs">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">
+              Export Directly to CRA &amp; Revenu Québec Fillable PDF Formats
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Generates official-line interactive AcroForm PDFs locally for{' '}
+              <strong>{tpInput.name || (who === 'primary' ? 'Primary' : 'Spouse')}</strong> (
+              {tpRes.residenceProvince} · {result.taxYear}).
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={pdfBusy !== null}
+            onClick={() => void handleGeneratePdf('package')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60"
+          >
+            {pdfBusy === 'package' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileDown className="h-4 w-4" />
+            )}
+            Download Complete Filing Package PDF
+          </button>
+        </div>
+
+        {/* Individual Form Download Buttons */}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={pdfBusy !== null}
+            onClick={() => void handleGeneratePdf('t1')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {pdfBusy === 't1' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileDown className="h-3.5 w-3.5 text-indigo-600" />
+            )}
+            CRA T1 General ({tpRes.residenceProvince === 'QC' ? '5005-R' : '5006-R'})
+          </button>
+
+          {tpRes.ontario && (
+            <button
+              type="button"
+              disabled={pdfBusy !== null}
+              onClick={() => void handleGeneratePdf('on428')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {pdfBusy === 'on428' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileDown className="h-3.5 w-3.5 text-teal-600" />
+              )}
+              Ontario ON428 (5006-C)
+            </button>
+          )}
+
+          {tpRes.quebec && (
+            <button
+              type="button"
+              disabled={pdfBusy !== null}
+              onClick={() => void handleGeneratePdf('tp1')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {pdfBusy === 'tp1' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileDown className="h-3.5 w-3.5 text-sky-700" />
+              )}
+              Revenu Québec TP-1.D-V
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={pdfBusy !== null}
+            onClick={() => void handleGeneratePdf('cross')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {pdfBusy === 'cross' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileDown className="h-3.5 w-3.5 text-amber-600" />
+            )}
+            CRA RC381 &amp; RQ Schedule R
+          </button>
+        </div>
+
+        {/* Optional: Drop Blank Official CRA / Revenu Québec Fillable PDF Template */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setTemplateDragging(true);
+          }}
+          onDragLeave={() => setTemplateDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setTemplateDragging(false);
+            const file = e.dataTransfer.files?.[0];
+            if (file) void handleOfficialTemplateFile(file);
+          }}
+          onClick={() => templateInputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              templateInputRef.current?.click();
+            }
+          }}
+          className={`mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed px-3.5 py-2.5 text-xs transition ${
+            templateDragging
+              ? 'border-indigo-500 bg-indigo-50'
+              : 'border-slate-300 bg-white/80 hover:border-indigo-400'
+          }`}
+        >
+          <div className="flex items-center gap-2 text-slate-700">
+            {pdfBusy === 'template' ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600" />
+            ) : (
+              <FileUp className="h-4 w-4 shrink-0 text-indigo-600" />
+            )}
+            <span>
+              <strong>Fill Your Own Official CRA/RQ PDF:</strong> Drop a blank fillable PDF from{' '}
+              <span className="font-mono text-[11px]">canada.ca</span> or{' '}
+              <span className="font-mono text-[11px]">revenuquebec.ca</span> to inject your
+              calculated line values into its AcroForm fields.
+            </span>
+          </div>
+          <input
+            ref={templateInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleOfficialTemplateFile(file);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+        </div>
+
+        {templateStatus && (
+          <div
+            className={`mt-2.5 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
+              templateStatus.tone === 'ok'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-amber-200 bg-amber-50 text-amber-900'
+            }`}
+          >
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{templateStatus.message}</span>
+          </div>
+        )}
       </div>
 
       {/* Filter Bar */}

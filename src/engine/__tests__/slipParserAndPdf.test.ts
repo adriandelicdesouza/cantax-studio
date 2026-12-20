@@ -1,0 +1,243 @@
+import { PDFDocument } from 'pdf-lib';
+import { describe, expect, it } from 'vitest';
+import {
+  applyParsedDocumentsToHousehold,
+  calculateHouseholdReturn,
+  createBlankHousehold,
+  getPresetById,
+  parseCsvTaxDocument,
+  parseTaxDocumentText,
+} from '../index';
+import {
+  fillOfficialGovernmentPdfTemplate,
+  generateCompleteFilingPackagePdf,
+  generateCraT1Pdf,
+  generateCrossProvinceSchedulesPdf,
+  generateOntarioON428Pdf,
+  generateQuebecTP1Pdf,
+} from '../../utils/craRqPdf';
+
+describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
+  it('parses an Ontario T4 PDF text and autofills a blank household', () => {
+    const sampleT4 = `
+      T4 Statement of Remuneration Paid
+      Tax Year: 2025
+      Employer's name: Ottawa Tech Corp
+      Box 10 Province of employment: ON
+      Box 14 Employment income: $98,000.00
+      Box 16 Employee's CPP contributions: $4,034.10
+      Box 16A Employee's second CPP contributions: $396.00
+      Box 18 Employee's EI premiums: $1,077.48
+      Box 22 Income tax deducted: $22,500.00
+      Box 24 EI insurable earnings: $65,700.00
+      Box 26 CPP/QPP pensionable earnings: $81,200.00
+    `;
+
+    const parsed = parseTaxDocumentText('2025-T4-OttawaTech.pdf', sampleT4);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].docType).toBe('T4');
+    expect(parsed[0].detectedTaxYear).toBe(2025);
+
+    const blank = createBlankHousehold();
+    const updated = applyParsedDocumentsToHousehold(blank, parsed, 'primary', {
+      updateTaxYear: true,
+    });
+
+    expect(updated.primary.t4Slips).toHaveLength(1);
+    const t4 = updated.primary.t4Slips[0];
+    expect(t4.employerName).toBe('Ottawa Tech Corp');
+    expect(t4.provinceOfEmployment).toBe('ON');
+    expect(t4.box14_employmentIncome).toBe(98000);
+    expect(t4.box16_cpp).toBe(4034.1);
+    expect(t4.box16A_cpp2).toBe(396);
+    expect(t4.box18_ei).toBe(1077.48);
+    expect(t4.box22_incomeTaxDeducted).toBe(22500);
+  });
+
+  it('links standalone Relevé 1 (RL-1) with French formatting onto an existing QC T4 slip', () => {
+    const t4Text = `
+      T4 Statement of Remuneration Paid 2025
+      Employer's name: Gatineau Aerospace Inc.
+      Box 10: QC
+      Box 14 Employment income: 92,000.00
+      Box 17 QPP contributions: 4,339.20
+      Box 18 EI premiums: 860.67
+      Box 22 Income tax deducted: 11,200.00
+    `;
+    const rl1Text = `
+      Relevé 1 — Revenus d'emploi et revenus divers 2025
+      Nom de l'employeur: Gatineau Aerospace Inc.
+      Case A Revenus d'emploi: 92 000,00
+      Case B.A Cotisations au RRQ: 4 339,20
+      Case C Cotisations à l'assurance-emploi: 860,67
+      Case E Impôt du Québec retenu: 13 800,00
+      Case H Cotisation au RQAP: 484,12
+      Case J Régime privé d'assurance maladie: 2 400,00
+    `;
+
+    const docs = [
+      ...parseTaxDocumentText('t4.pdf', t4Text),
+      ...parseTaxDocumentText('rl1.pdf', rl1Text),
+    ];
+
+    const merged = applyParsedDocumentsToHousehold(createBlankHousehold(), docs, 'primary');
+    expect(merged.primary.t4Slips).toHaveLength(1);
+    const slip = merged.primary.t4Slips[0];
+    expect(slip.hasRL1).toBe(true);
+    expect(slip.rl1BoxE_quebecTaxDeducted).toBe(13800);
+    expect(slip.rl1BoxH_qpip).toBe(484.12);
+    expect(slip.rl1BoxJ_privateHealthPlan).toBe(2400);
+  });
+
+  it('parses T5, T5008 brokerage CSV, RRSP/FHSA, NOA, T2202, and Donation receipts', () => {
+    const t5Docs = parseTaxDocumentText(
+      't5-broker.pdf',
+      `T5 Statement of Investment Income 2025
+       Payer's name: Maple Brokerage
+       Box 13 Interest from Canadian sources: $1,250.00
+       Box 24 Actual amount of eligible dividends: $4,000.00
+       Box 10 Actual amount of dividends other than eligible: $1,500.00`
+    );
+    const csvDocs = parseCsvTaxDocument(
+      'trades-2025.csv',
+      `Security,Cost Base (ACB),Proceeds,Commission
+XEQT.TO,20000.00,30000.00,10.00
+VFV.TO,5000.00,6200.00,5.00`
+    );
+    const noaDocs = parseTaxDocumentText(
+      'NOA-2024.pdf',
+      `Canada Revenue Agency Notice of Assessment
+       Your 2025 RRSP deduction limit is: $28,450.00`
+    );
+    const fhsaDocs = parseTaxDocumentText(
+      'T4FHSA-2025.pdf',
+      `T4FHSA First Home Savings Account Statement
+       Box 18 Contributions: $8,000.00`
+    );
+    const t2202Docs = parseTaxDocumentText(
+      'T2202-2025.pdf',
+      `T2202 Tuition and Enrolment Certificate
+       Total eligible tuition fees: $6,400.00`
+    );
+    const donDocs = parseTaxDocumentText(
+      'charity-receipt.pdf',
+      `Official Donation Receipt for Income Tax Purposes
+       Eligible amount of gift: $750.00`
+    );
+
+    const household = applyParsedDocumentsToHousehold(
+      createBlankHousehold(),
+      [...t5Docs, ...csvDocs, ...noaDocs, ...fhsaDocs, ...t2202Docs, ...donDocs],
+      'primary'
+    );
+
+    expect(household.primary.t5Slips[0].box13_interest).toBe(1250);
+    expect(household.primary.t5Slips[0].box24_actualEligibleDividends).toBe(4000);
+    expect(household.primary.t5008Slips).toHaveLength(2);
+    expect(household.primary.t5008Slips[0].box21_proceeds).toBe(30000);
+    expect(household.primary.rrspDeductionLimit).toBe(28450);
+    expect(household.primary.fhsaContribution).toBe(8000);
+    expect(household.primary.eligibleTuition).toBe(6400);
+    expect(household.primary.charitableDonations).toBe(750);
+  });
+});
+
+describe('CRA & Revenu Québec Fillable PDF Generation and Official Template Auto-Fill', () => {
+  it('generates valid fillable CRA T1 (5005-R), Revenu Québec TP-1, and Cross-Province PDFs for QC commuter', async () => {
+    const input = getPresetById('qc-live-on-work');
+    const result = calculateHouseholdReturn(input);
+
+    const t1Bytes = await generateCraT1Pdf(input.taxYear, input.primary, result.primary);
+    const t1Doc = await PDFDocument.load(t1Bytes);
+    expect(t1Doc.getPageCount()).toBeGreaterThanOrEqual(1);
+    const t1Form = t1Doc.getForm();
+    expect(t1Form.getTextField('T1_Line_10100').getText()).toBe('98,000.00');
+    expect(t1Form.getTextField('T1_Line_43800').getText()).toBe(
+      result.primary.federal.taxTransferLine43800.toLocaleString('en-CA', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    );
+
+    const tp1Bytes = await generateQuebecTP1Pdf(input.taxYear, input.primary, result.primary);
+    const tp1Doc = await PDFDocument.load(tp1Bytes);
+    const tp1Form = tp1Doc.getForm();
+    expect(tp1Form.getTextField('TP1_Line_101').getText()).toBe('98,000.00');
+    expect(tp1Form.getTextField('TP1_Line_454').getText()).toBe(
+      result.primary.quebec!.taxTransferredLine454.toLocaleString('en-CA', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    );
+
+    const crossBytes = await generateCrossProvinceSchedulesPdf(
+      input.taxYear,
+      input.primary,
+      result.primary
+    );
+    const crossDoc = await PDFDocument.load(crossBytes);
+    expect(crossDoc.getForm().getTextField('SchR_Line_439').getText()).toBe('484.12');
+
+    const pkgBytes = await generateCompleteFilingPackagePdf(
+      input.taxYear,
+      input.primary,
+      result.primary
+    );
+    const pkgDoc = await PDFDocument.load(pkgBytes);
+    expect(pkgDoc.getPageCount()).toBeGreaterThanOrEqual(3);
+  });
+
+  it('generates valid fillable Ontario ON428 (5006-C) PDF for ON resident', async () => {
+    const input = getPresetById('on-live-qc-work');
+    const result = calculateHouseholdReturn(input);
+
+    const onBytes = await generateOntarioON428Pdf(input.taxYear, input.primary, result.primary);
+    const onDoc = await PDFDocument.load(onBytes);
+    const onForm = onDoc.getForm();
+    expect(onForm.getTextField('ON428_Line_58040').getText()).toBe('12,747.00');
+    expect(onForm.getTextField('ON428_Line_42800').getText()).toBe(
+      result.primary.ontario!.totalOntarioTax.toLocaleString('en-CA', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    );
+  });
+
+  it('auto-fills an external official CRA / Revenu Québec AcroForm PDF template by line number', async () => {
+    // Construct a mock official CRA + RQ AcroForm PDF template
+    const template = await PDFDocument.create();
+    const page = template.addPage([612, 792]);
+    const form = template.getForm();
+
+    for (const [idx, fieldName] of [
+      'TaxpayerName',
+      'f1_Line10100',
+      'f1_Line15000',
+      'f1_Line43500',
+      'TP1_Ligne_101',
+      'TP1_Ligne_450',
+    ].entries()) {
+      const f = form.createTextField(fieldName);
+      f.addToPage(page, { x: 50, y: 700 - idx * 30, width: 150, height: 20 });
+    }
+    const templateBytes = await template.save();
+
+    const input = getPresetById('qc-live-on-work');
+    const result = calculateHouseholdReturn(input);
+
+    const filled = await fillOfficialGovernmentPdfTemplate(
+      templateBytes,
+      input.taxYear,
+      input.primary,
+      result.primary
+    );
+
+    expect(filled.matchedFields.length).toBe(6);
+
+    const verifyDoc = await PDFDocument.load(filled.pdfBytes);
+    const verifyForm = verifyDoc.getForm();
+    expect(verifyForm.getTextField('TaxpayerName').getText()).toBe('Alex Tremblay');
+    expect(verifyForm.getTextField('f1_Line10100').getText()).toBe('98,000.00');
+    expect(verifyForm.getTextField('TP1_Ligne_101').getText()).toBe('98,000.00');
+  });
+});
