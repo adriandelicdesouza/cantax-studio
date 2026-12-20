@@ -14,6 +14,8 @@ import { parseDroppedFile } from '../utils/documentReader';
 
 interface DocumentDropzoneProps {
   household: HouseholdInput;
+  recentResults: ParsedDocumentResult[];
+  onChangeRecentResults: (docs: ParsedDocumentResult[]) => void;
   onApplyDocuments: (docs: ParsedDocumentResult[], target: 'primary' | 'spouse') => void;
   canUndo: boolean;
   onUndo: () => void;
@@ -21,6 +23,8 @@ interface DocumentDropzoneProps {
 
 export function DocumentDropzone({
   household,
+  recentResults,
+  onChangeRecentResults,
   onApplyDocuments,
   canUndo,
   onUndo,
@@ -30,7 +34,6 @@ export function DocumentDropzone({
   const [isParsing, setIsParsing] = useState(false);
   const [target, setTarget] = useState<'primary' | 'spouse'>('primary');
   const [autoApply, setAutoApply] = useState(true);
-  const [recentResults, setRecentResults] = useState<ParsedDocumentResult[]>([]);
   const [pendingApply, setPendingApply] = useState<ParsedDocumentResult[]>([]);
 
   const effectiveTarget: 'primary' | 'spouse' =
@@ -48,7 +51,7 @@ export function DocumentDropzone({
         parsedAll.push(...docs);
       }
 
-      setRecentResults(parsedAll);
+      onChangeRecentResults([...recentResults, ...parsedAll]);
       const validDocs = parsedAll.filter((d) => d.docType !== 'UNKNOWN');
 
       if (autoApply && validDocs.length > 0) {
@@ -167,7 +170,7 @@ export function DocumentDropzone({
           <>
             <FileUp className="h-5 w-5 text-indigo-600" />
             <p className="mt-1 text-xs font-semibold text-slate-800">
-              Drop PDF slips, brokerage CSVs, or JSON backups here — or click to browse
+              Drop all your tax documents once here — autofills across every tab automatically
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
               Supports T4, Relevé 1 (RL-1), T4A, T5, T3, T5008 (PDF/CSV), RRSP, FHSA, T2202, NOA
@@ -211,7 +214,7 @@ export function DocumentDropzone({
               <button
                 type="button"
                 onClick={() => {
-                  setRecentResults([]);
+                  onChangeRecentResults([]);
                   setPendingApply([]);
                 }}
                 aria-label="Dismiss import results"

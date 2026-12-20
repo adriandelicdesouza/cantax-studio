@@ -61,6 +61,7 @@ const STEPS: { id: StepId; label: string; shortLabel: string; icon: typeof UserC
 export default function App() {
   const [household, setHousehold] = useState<HouseholdInput>(() => loadHouseholdState());
   const [previousHousehold, setPreviousHousehold] = useState<HouseholdInput | null>(null);
+  const [recentImportResults, setRecentImportResults] = useState<ParsedDocumentResult[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('blank');
   const [activeStep, setActiveStep] = useState<StepId>('profile');
   const [toast, setToast] = useState<{ tone: 'info' | 'error'; message: string } | null>(null);
@@ -104,6 +105,7 @@ export default function App() {
   const handleResetBlank = () => {
     setPreviousHousehold(household);
     setHousehold(createBlankHousehold());
+    setRecentImportResults([]);
     setSelectedPresetId('blank');
     setToast({ tone: 'info', message: 'Reset to a blank return.' });
   };
@@ -216,16 +218,18 @@ export default function App() {
       <main className="print-layout-block print-page-shell mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
         <div className="print-layout-block grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="print-layout-block min-w-0 lg:col-span-8">
-            {activeStep !== 'summary' && (
-              <DocumentDropzone
-                household={household}
-                onApplyDocuments={handleApplyDocuments}
-                canUndo={previousHousehold !== null}
-                onUndo={handleUndoAutofill}
-              />
-            )}
             {activeStep === 'profile' && (
-              <ProfileStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />
+              <>
+                <DocumentDropzone
+                  household={household}
+                  recentResults={recentImportResults}
+                  onChangeRecentResults={setRecentImportResults}
+                  onApplyDocuments={handleApplyDocuments}
+                  canUndo={previousHousehold !== null}
+                  onUndo={handleUndoAutofill}
+                />
+                <ProfileStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />
+              </>
             )}
             {activeStep === 'slips' && (
               <SlipsStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />

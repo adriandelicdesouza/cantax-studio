@@ -341,6 +341,11 @@ function parseT4(
   if (box20 > 0) fields.push({ label: 'RPP (Box 20)', value: fmtCad(box20) });
   if (box44 > 0) fields.push({ label: 'Union Dues (Box 44)', value: fmtCad(box44) });
 
+  const employeeName = detectEntityName(text, '', [
+    /employee['’]?s?\s+name[^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
+    /nom\s+de\s+l['’]employ[ée][^\n:]{0,20}[:\n]\s*([^\n]{2,70})/i,
+  ]);
+
   return {
     id: `doc-t4-${Date.now()}-${suffix}`,
     fileName,
@@ -348,6 +353,7 @@ function parseT4(
     label: `T4 — ${employerName} (${fmtCad(box14)})`,
     confidence: box14 > 0 && (box22 > 0 || box16 > 0 || box17 > 0) ? 'high' : 'medium',
     detectedTaxYear: detectTaxYear(text, fileName),
+    detectedName: employeeName || undefined,
     t4Slips: [slip],
     warnings: [],
     extractedFields: fields,
@@ -1019,6 +1025,9 @@ export function applyParsedDocumentsToHousehold(
   for (const doc of docs) {
     if (options.updateTaxYear && doc.detectedTaxYear) {
       next = { ...next, taxYear: doc.detectedTaxYear };
+    }
+    if (!tp.name && doc.detectedName) {
+      tp.name = doc.detectedName;
     }
     if (doc.t4Slips?.length) {
       tp.t4Slips.push(...doc.t4Slips);
