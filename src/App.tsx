@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  Check,
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
@@ -203,34 +204,76 @@ export default function App() {
         </div>
       )}
 
-      {/* Guided Step Navigation */}
+      {/* Guided Step Flow Navigation */}
       <nav
         aria-label="Tax Interview Steps"
-        className="no-print border-b border-slate-200 bg-white"
+        className="no-print relative border-b border-slate-200 bg-white"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-4 gap-1 py-2 sm:grid-cols-7">
-            {STEPS.map((step) => {
+          <ol className="flex flex-wrap items-center justify-between gap-y-1.5 py-2.5 sm:flex-nowrap">
+            {STEPS.map((step, idx) => {
               const Icon = step.icon;
               const isActive = activeStep === step.id;
+              const isCompleted = idx < currentStepIdx;
+              const isLast = idx === STEPS.length - 1;
               return (
-                <button
-                  key={step.id}
-                  type="button"
-                  onClick={() => setActiveStep(step.id)}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition ${
-                    isActive
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate sm:hidden">{step.shortLabel}</span>
-                  <span className="hidden truncate sm:inline">{step.label}</span>
-                </button>
+                <li key={step.id} className="flex min-w-0 flex-1 items-center">
+                  <button
+                    type="button"
+                    onClick={() => setActiveStep(step.id)}
+                    aria-current={isActive ? 'step' : undefined}
+                    className={`group relative flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all ${
+                      isActive
+                        ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-600/20'
+                        : isCompleted
+                          ? 'bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                        isActive
+                          ? 'bg-white/20 text-white'
+                          : isCompleted
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-400 group-hover:text-slate-600'
+                      }`}
+                    >
+                      {isCompleted ? (
+                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      ) : (
+                        <Icon className="h-3 w-3" />
+                      )}
+                    </span>
+                    <span className="truncate sm:hidden">{step.shortLabel}</span>
+                    <span className="hidden truncate sm:inline">{step.label}</span>
+                    {isActive && (
+                      <span className="pointer-events-none absolute -bottom-2.5 left-1/2 hidden h-0.5 w-10 -translate-x-1/2 rounded-full bg-indigo-600 sm:block" />
+                    )}
+                  </button>
+
+                  {!isLast && (
+                    <span
+                      aria-hidden="true"
+                      className={`mx-0.5 hidden shrink-0 items-center sm:flex ${
+                        isCompleted ? 'text-emerald-500' : isActive ? 'text-indigo-400' : 'text-slate-300'
+                      }`}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </span>
+                  )}
+                </li>
               );
             })}
-          </div>
+          </ol>
+        </div>
+
+        {/* Continuous flow progress track */}
+        <div className="h-0.5 w-full bg-slate-100">
+          <div
+            className="h-full bg-gradient-to-r from-emerald-500 via-indigo-500 to-indigo-600 transition-all duration-300"
+            style={{ width: `${((currentStepIdx + 1) / STEPS.length) * 100}%` }}
+          />
         </div>
       </nav>
 
