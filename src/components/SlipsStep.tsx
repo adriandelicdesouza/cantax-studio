@@ -325,6 +325,11 @@ export function SlipsStep({ household, onUpdateTaxpayer }: SlipsStepProps) {
                     onChange={(v) => updateT4(slip.id, { box55_qpip: v })}
                   />
                   <NumberInput
+                    label="Box 56 · QPIP Insurable"
+                    value={slip.box56_qpipInsurableEarnings}
+                    onChange={(v) => updateT4(slip.id, { box56_qpipInsurableEarnings: v })}
+                  />
+                  <NumberInput
                     label="Box 24 · EI Insurable"
                     value={slip.box24_eiInsurableEarnings}
                     onChange={(v) => updateT4(slip.id, { box24_eiInsurableEarnings: v })}
