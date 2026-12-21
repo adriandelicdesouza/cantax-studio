@@ -422,7 +422,7 @@ export function ConfirmationStep({
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              disabled={!allConfirmed || pdfBusy !== null}
+              disabled={(isExportUnlocked && !allConfirmed) || pdfBusy !== null}
               onClick={() => void handleGeneratePdf('package')}
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
             >
@@ -436,7 +436,7 @@ export function ConfirmationStep({
 
             <button
               type="button"
-              disabled={!allConfirmed || pdfBusy !== null}
+              disabled={(isExportUnlocked && !allConfirmed) || pdfBusy !== null}
               onClick={() => void handleGeneratePdf('t1')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
             >
@@ -447,7 +447,7 @@ export function ConfirmationStep({
             {tpRes.ontario && (
               <button
                 type="button"
-                disabled={!allConfirmed || pdfBusy !== null}
+                disabled={(isExportUnlocked && !allConfirmed) || pdfBusy !== null}
                 onClick={() => void handleGeneratePdf('on428')}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -459,7 +459,7 @@ export function ConfirmationStep({
             {tpRes.quebec && (
               <button
                 type="button"
-                disabled={!allConfirmed || pdfBusy !== null}
+                disabled={(isExportUnlocked && !allConfirmed) || pdfBusy !== null}
                 onClick={() => void handleGeneratePdf('tp1')}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -470,7 +470,7 @@ export function ConfirmationStep({
 
             <button
               type="button"
-              disabled={!allConfirmed || pdfBusy !== null}
+              disabled={(isExportUnlocked && !allConfirmed) || pdfBusy !== null}
               onClick={() => void handleGeneratePdf('cross')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
             >
