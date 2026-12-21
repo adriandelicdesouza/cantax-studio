@@ -1,4 +1,5 @@
-import { Info, MapPin } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, ChevronRight, Info, MapPin, Users } from 'lucide-react';
 import {
   getTaxpayerNameParts,
   type HouseholdInput,
@@ -10,6 +11,7 @@ import {
 interface ProfileStepProps {
   household: HouseholdInput;
   onUpdateTaxpayer: (who: 'primary' | 'spouse', patch: Partial<TaxpayerInput>) => void;
+  onSwitchToCoupled?: () => void;
 }
 
 const MARITAL_OPTIONS: { value: MaritalStatus; label: string }[] = [
@@ -25,16 +27,34 @@ function TaxpayerProfileCard({
   title,
   taxpayer,
   taxYear,
+  filingMode,
+  onSwitchToCoupled,
   onChange,
 }: {
   title: string;
   taxpayer: TaxpayerInput;
   taxYear: number;
+  filingMode?: 'individual' | 'coupled';
+  onSwitchToCoupled?: () => void;
   onChange: (patch: Partial<TaxpayerInput>) => void;
 }) {
   const hasValidBirthYear = taxpayer.birthYear >= 1900 && taxpayer.birthYear <= taxYear;
   const age = hasValidBirthYear ? taxYear - taxpayer.birthYear : 0;
   const nameParts = getTaxpayerNameParts(taxpayer);
+  const hasAddressOrId = Boolean(
+    taxpayer.mailingAddress?.trim() ||
+      taxpayer.city?.trim() ||
+      taxpayer.postalCode?.trim() ||
+      taxpayer.sin?.trim()
+  );
+  const hasAlternateMail = Boolean(
+    taxpayer.poBox?.trim() ||
+      taxpayer.rr?.trim() ||
+      (taxpayer.mailingProvince?.trim() &&
+        taxpayer.mailingProvince.trim() !== taxpayer.residenceProvince)
+  );
+  const [showMailingSection, setShowMailingSection] = useState(hasAddressOrId);
+  const [showAlternateMail, setShowAlternateMail] = useState(hasAlternateMail);
 
   const selectProvince = (prov: Province) => onChange({ residenceProvince: prov });
 
@@ -119,7 +139,9 @@ function TaxpayerProfileCard({
       {/* Personal Name Fields (Explicit First / Middle / Last for CRA & RQ PDFs) */}
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className="block text-xs font-medium text-slate-700">First Name</label>
+          <label className="block text-xs font-medium text-slate-700">
+            First Name <span className="text-rose-500">*</span>
+          </label>
           <input
             type="text"
             value={taxpayer.firstName ?? nameParts.first}
@@ -144,7 +166,7 @@ function TaxpayerProfileCard({
 
         <div>
           <label className="block text-xs font-medium text-slate-700">
-            Last Name / Surname
+            Last Name / Surname <span className="text-rose-500">*</span>
           </label>
           <input
             type="text"
@@ -239,125 +261,181 @@ function TaxpayerProfileCard({
         </div>
       </div>
 
-      {/* Mailing Address & Contact (for CRA T1 Page 1 & Revenu Québec TP-1) */}
+      {/* Adaptive T1 Follow-ups */}
+      {filingMode === 'individual' &&
+        (taxpayer.maritalStatus === 'married' || taxpayer.maritalStatus === 'common_law') &&
+        onSwitchToCoupled && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 shrink-0 text-indigo-600" />
+              <span>
+                You selected <strong>{taxpayer.maritalStatus === 'common_law' ? 'Common-Law' : 'Married'}</strong> — want to include your
+                spouse&apos;s return for pension splitting &amp; credit optimization?
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onSwitchToCoupled}
+              className="rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-indigo-700"
+            >
+              Switch to Coupled Filing
+            </button>
+          </div>
+        )}
+
+      {/* Adaptive T1 Mailing Address & Identification Disclosure */}
       <div className="mt-5 border-t border-slate-100 pt-4">
-        <div className="text-xs font-semibold text-slate-700">
-          Mailing Address &amp; Identification (Populates CRA T1 Page 1 &amp; Revenu Québec TP-1)
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-6">
-          <div className="sm:col-span-4">
-            <label className="block text-[11px] font-medium text-slate-600">
-              Mailing Address (Apt - Number, Street)
-            </label>
-            <input
-              type="text"
-              value={taxpayer.mailingAddress ?? ''}
-              onChange={(e) => onChange({ mailingAddress: e.target.value })}
-              placeholder="e.g. 250 Yonge St, Unit 4"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
-          </div>
-
+        <button
+          type="button"
+          onClick={() => setShowMailingSection((v) => !v)}
+          className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-left transition hover:bg-slate-100/80"
+        >
           <div>
-            <label className="block text-[11px] font-medium text-slate-600">PO Box</label>
-            <input
-              type="text"
-              value={taxpayer.poBox ?? ''}
-              onChange={(e) => onChange({ poBox: e.target.value })}
-              placeholder="Optional"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
+            <div className="text-xs font-bold text-slate-800">
+              Exporting Official CRA T1 / Revenu Québec TP-1 PDFs?
+            </div>
+            <div className="text-[11px] text-slate-500">
+              {showMailingSection
+                ? 'Mailing address, contact, and SIN fields shown below (optional for estimates).'
+                : 'Click to open mailing address, postal code, and optional SIN fields for PDF stamping.'}
+            </div>
           </div>
+          {showMailingSection ? (
+            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
+          ) : (
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+          )}
+        </button>
 
-          <div>
-            <label className="block text-[11px] font-medium text-slate-600">RR</label>
-            <input
-              type="text"
-              value={taxpayer.rr ?? ''}
-              onChange={(e) => onChange({ rr: e.target.value })}
-              placeholder="Optional"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
-          </div>
+        {showMailingSection && (
+          <div className="mt-3 space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
+              <div className="sm:col-span-6">
+                <label className="block text-[11px] font-medium text-slate-600">
+                  Mailing Address (Apt - Number, Street)
+                </label>
+                <input
+                  type="text"
+                  value={taxpayer.mailingAddress ?? ''}
+                  onChange={(e) => onChange({ mailingAddress: e.target.value })}
+                  placeholder="e.g. 250 Yonge St, Unit 4"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-medium text-slate-600">City</label>
-            <input
-              type="text"
-              value={taxpayer.city ?? ''}
-              onChange={(e) => onChange({ city: e.target.value })}
-              placeholder="City"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
-          </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-slate-600">City</label>
+                <input
+                  type="text"
+                  value={taxpayer.city ?? ''}
+                  onChange={(e) => onChange({ city: e.target.value })}
+                  placeholder="City"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-medium text-slate-600">Prov./Terr.</label>
-            <input
-              type="text"
-              value={taxpayer.mailingProvince ?? ''}
-              onChange={(e) => onChange({ mailingProvince: e.target.value.toUpperCase().slice(0, 2) })}
-              placeholder={taxpayer.residenceProvince}
-              maxLength={2}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 uppercase focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
-          </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-medium text-slate-600">Postal Code</label>
+                <input
+                  type="text"
+                  value={taxpayer.postalCode ?? ''}
+                  onChange={(e) => onChange({ postalCode: e.target.value.toUpperCase().slice(0, 7) })}
+                  placeholder="A1A 1A1"
+                  maxLength={7}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 uppercase tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-medium text-slate-600">Postal Code</label>
-            <input
-              type="text"
-              value={taxpayer.postalCode ?? ''}
-              onChange={(e) => onChange({ postalCode: e.target.value.toUpperCase().slice(0, 7) })}
-              placeholder="A1A 1A1"
-              maxLength={7}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 uppercase tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
-          </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-slate-600">Email Address</label>
+                <input
+                  type="email"
+                  value={taxpayer.email ?? ''}
+                  onChange={(e) => onChange({ email: e.target.value })}
+                  placeholder="Optional"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-medium text-slate-600">Email Address</label>
-            <input
-              type="email"
-              value={taxpayer.email ?? ''}
-              onChange={(e) => onChange({ email: e.target.value })}
-              placeholder="Optional"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
-          </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-slate-600">Telephone Number</label>
+                <input
+                  type="tel"
+                  value={taxpayer.phone ?? ''}
+                  onChange={(e) => onChange({ phone: e.target.value })}
+                  placeholder="Optional"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-medium text-slate-600">Telephone Number</label>
-            <input
-              type="tel"
-              value={taxpayer.phone ?? ''}
-              onChange={(e) => onChange({ phone: e.target.value })}
-              placeholder="Optional"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
-          </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-medium text-slate-600">
+                  SIN (Optional · Local Only)
+                </label>
+                <input
+                  type="text"
+                  value={taxpayer.sin ?? ''}
+                  onChange={(e) => onChange({ sin: e.target.value.replace(/[^\d\s-]/g, '').slice(0, 11) })}
+                  placeholder="000-000-000"
+                  maxLength={11}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
+            </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-[11px] font-medium text-slate-600">
-              SIN (Optional · Local Only)
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+              <input
+                type="checkbox"
+                checked={showAlternateMail}
+                onChange={(e) => setShowAlternateMail(e.target.checked)}
+                className="rounded border-slate-300 text-indigo-600"
+              />
+              I use a PO Box, Rural Route (RR), or mailing address in a different province
             </label>
-            <input
-              type="text"
-              value={taxpayer.sin ?? ''}
-              onChange={(e) => onChange({ sin: e.target.value.replace(/[^\d\s-]/g, '').slice(0, 11) })}
-              placeholder="000-000-000"
-              maxLength={11}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
+
+            {showAlternateMail && (
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">PO Box</label>
+                  <input
+                    type="text"
+                    value={taxpayer.poBox ?? ''}
+                    onChange={(e) => onChange({ poBox: e.target.value })}
+                    placeholder="Optional"
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">RR</label>
+                  <input
+                    type="text"
+                    value={taxpayer.rr ?? ''}
+                    onChange={(e) => onChange({ rr: e.target.value })}
+                    placeholder="Optional"
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">Prov./Terr.</label>
+                  <input
+                    type="text"
+                    value={taxpayer.mailingProvince ?? ''}
+                    onChange={(e) => onChange({ mailingProvince: e.target.value.toUpperCase().slice(0, 2) })}
+                    placeholder={taxpayer.residenceProvince}
+                    maxLength={2}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 uppercase focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
 }
 
-export function ProfileStep({ household, onUpdateTaxpayer }: ProfileStepProps) {
+export function ProfileStep({ household, onUpdateTaxpayer, onSwitchToCoupled }: ProfileStepProps) {
   return (
     <div className="space-y-5">
       <div>
@@ -386,6 +464,8 @@ export function ProfileStep({ household, onUpdateTaxpayer }: ProfileStepProps) {
         title="Primary Taxpayer"
         taxpayer={household.primary}
         taxYear={household.taxYear}
+        filingMode={household.filingMode}
+        onSwitchToCoupled={onSwitchToCoupled}
         onChange={(patch) => onUpdateTaxpayer('primary', patch)}
       />
 

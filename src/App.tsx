@@ -17,6 +17,7 @@ import {
   calculateHouseholdReturn,
   createBlankHousehold,
   getPresetById,
+  getTaxpayerNameParts,
   type HouseholdInput,
   type OptimizationSettings,
   type ParsedDocumentResult,
@@ -52,16 +53,29 @@ type StepId =
   | 'summary'
   | 'confirm';
 
-const STEPS: { id: StepId; label: string; shortLabel: string; icon: typeof UserCheck }[] = [
-  { id: 'welcome', label: 'Start', shortLabel: 'Start', icon: Home },
-  { id: 'profile', label: '1. Profile', shortLabel: 'Profile', icon: UserCheck },
-  { id: 'slips', label: '2. Slips', shortLabel: 'Slips', icon: FileSpreadsheet },
-  { id: 'deductions', label: '3. Deductions', shortLabel: 'Deductions', icon: PiggyBank },
-  { id: 'cross-province', label: '4. ON ↔ QC', shortLabel: 'ON ↔ QC', icon: ArrowLeftRight },
-  { id: 'optimizer', label: '5. Optimizer', shortLabel: 'Optimizer', icon: Sparkles },
-  { id: 'summary', label: '6. Summary', shortLabel: 'Summary', icon: FileText },
-  { id: 'confirm', label: '7. Confirm', shortLabel: 'Confirm', icon: ClipboardCheck },
+const BASE_STEPS: { id: StepId; title: string; shortLabel: string; icon: typeof UserCheck }[] = [
+  { id: 'welcome', title: 'Start', shortLabel: 'Start', icon: Home },
+  { id: 'profile', title: 'Profile', shortLabel: 'Profile', icon: UserCheck },
+  { id: 'slips', title: 'Slips', shortLabel: 'Slips', icon: FileSpreadsheet },
+  { id: 'deductions', title: 'Deductions', shortLabel: 'Deductions', icon: PiggyBank },
+  { id: 'cross-province', title: 'ON ↔ QC', shortLabel: 'ON ↔ QC', icon: ArrowLeftRight },
+  { id: 'optimizer', title: 'Optimizer', shortLabel: 'Optimizer', icon: Sparkles },
+  { id: 'summary', title: 'Summary', shortLabel: 'Summary', icon: FileText },
+  { id: 'confirm', title: 'Confirm', shortLabel: 'Confirm', icon: ClipboardCheck },
 ];
+
+const CROSS_PROVINCE_SCENARIOS = new Set([
+  'QC_RESIDENT_ON_WORK',
+  'ON_RESIDENT_QC_WORK',
+  'MIXED_PROVINCE_WORK',
+]);
+
+function hasFullName(tp: TaxpayerInput): boolean {
+  const parts = getTaxpayerNameParts(tp);
+  const first = (tp.firstName ?? parts.first).trim();
+  const last = (tp.lastName ?? parts.last).trim();
+  return first.length > 0 && last.length > 0;
+}
 
 export default function App() {
   const [household, setHousehold] = useState<HouseholdInput>(() => loadHouseholdState());
@@ -69,6 +83,7 @@ export default function App() {
   const [recentImportResults, setRecentImportResults] = useState<ParsedDocumentResult[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('blank');
   const [activeStep, setActiveStep] = useState<StepId>('welcome');
+  const [maxReachedStepIdx, setMaxReachedStepIdx] = useState<number>(0);
   const [legalModalTab, setLegalModalTab] = useState<LegalModalTab | null>(null);
   const [toast, setToast] = useState<{ tone: 'info' | 'error'; message: string } | null>(null);
 
@@ -105,6 +120,7 @@ export default function App() {
     const loaded = getPresetById(presetId);
     setHousehold(loaded);
     setSelectedPresetId(presetId);
+    setMaxReachedStepIdx(BASE_STEPS.length - 1);
     setToast({ tone: 'info', message: `Loaded demo scenario (${loaded.taxYear}).` });
   };
 
@@ -113,6 +129,8 @@ export default function App() {
     setHousehold(createBlankHousehold());
     setRecentImportResults([]);
     setSelectedPresetId('blank');
+    setMaxReachedStepIdx(1);
+    setActiveStep('profile');
     setToast({ tone: 'info', message: 'Reset to a blank return.' });
   };
 
@@ -127,6 +145,7 @@ export default function App() {
     setRecentImportResults([]);
     setHousehold(createBlankHousehold());
     setSelectedPresetId('blank');
+    setMaxReachedStepIdx(0);
     setActiveStep('welcome');
     setToast({
       tone: 'info',
@@ -169,6 +188,7 @@ export default function App() {
     }
     setHousehold(parsed.data);
     setSelectedPresetId('custom');
+    setMaxReachedStepIdx(BASE_STEPS.length - 1);
     setToast({ tone: 'info', message: 'Imported JSON tax return successfully.' });
   };
 
@@ -177,8 +197,54 @@ export default function App() {
     window.setTimeout(() => window.print(), 100);
   };
 
-  const currentStepIdx = STEPS.findIndex((s) => s.id === activeStep);
+  const isCrossProvinceRelevant =
+    CROSS_PROVINCE_SCENARIOS.has(result.primary.crossProvince.scenario) ||
+    (household.filingMode === 'coupled' &&
+      result.spouse !== null &&
+      CROSS_PROVINCE_SCENARIOS.has(result.spouse.crossProvince.scenario));
+
+  const visibleSteps = useMemo(() => {
+    const filtered = BASE_STEPS.filter(
+      (s) => s.id !== 'cross-province' || isCrossProvinceRelevant
+    );
+    return filtered.map((s, idx) => ({
+      ...s,
+      label: idx === 0 ? s.title : `${idx}. ${s.title}`,
+    }));
+  }, [isCrossProvinceRelevant]);
+
+  const isProfileValid =
+    hasFullName(household.primary) &&
+    (household.filingMode !== 'coupled' || hasFullName(household.spouse));
+
+  useEffect(() => {
+    if (activeStep === 'cross-province' && !isCrossProvinceRelevant) {
+      setActiveStep('deductions');
+    }
+  }, [activeStep, isCrossProvinceRelevant]);
+
+  const currentStepIdx = Math.max(
+    0,
+    visibleSteps.findIndex((s) => s.id === activeStep)
+  );
   const isWelcome = activeStep === 'welcome';
+
+  const handleNextStep = () => {
+    if (activeStep === 'profile' && !isProfileValid) {
+      setToast({
+        tone: 'error',
+        message:
+          household.filingMode === 'coupled'
+            ? 'Please enter First Name and Last Name for both taxpayers before continuing.'
+            : 'Please enter your First Name and Last Name before continuing.',
+      });
+      return;
+    }
+    const nextIdx = currentStepIdx + 1;
+    if (nextIdx >= visibleSteps.length) return;
+    setActiveStep(visibleSteps[nextIdx].id);
+    setMaxReachedStepIdx((prev) => Math.max(prev, nextIdx));
+  };
 
   return (
     <div className="print-layout-block flex min-h-screen flex-col bg-slate-50 text-slate-900">
@@ -219,23 +285,34 @@ export default function App() {
         >
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <ol className="flex flex-wrap items-center justify-between gap-y-1.5 py-2.5 sm:flex-nowrap">
-            {STEPS.map((step, idx) => {
+            {visibleSteps.map((step, idx) => {
               const Icon = step.icon;
               const isActive = activeStep === step.id;
               const isCompleted = idx < currentStepIdx;
-              const isLast = idx === STEPS.length - 1;
+              const isLast = idx === visibleSteps.length - 1;
+              const isLocked = idx > maxReachedStepIdx || (idx > 1 && !isProfileValid);
               return (
                 <li key={step.id} className="flex min-w-0 flex-1 items-center">
                   <button
                     type="button"
-                    onClick={() => setActiveStep(step.id)}
+                    disabled={isLocked}
+                    onClick={() => {
+                      if (!isLocked) setActiveStep(step.id);
+                    }}
+                    title={
+                      isLocked
+                        ? 'Complete the current step first to unlock'
+                        : undefined
+                    }
                     aria-current={isActive ? 'step' : undefined}
                     className={`group relative flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all ${
                       isActive
                         ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-600/20'
-                        : isCompleted
-                          ? 'bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        : isLocked
+                          ? 'cursor-not-allowed text-slate-400 opacity-50'
+                          : isCompleted
+                            ? 'bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
                     <span
@@ -280,7 +357,7 @@ export default function App() {
         <div className="h-0.5 w-full bg-slate-100">
           <div
             className="h-full bg-gradient-to-r from-emerald-500 via-indigo-500 to-indigo-600 transition-all duration-300"
-            style={{ width: `${((currentStepIdx + 1) / STEPS.length) * 100}%` }}
+            style={{ width: `${((currentStepIdx + 1) / visibleSteps.length) * 100}%` }}
           />
         </div>
       </nav>
@@ -302,8 +379,14 @@ export default function App() {
             onUndo={handleUndoAutofill}
             onChangeTaxYear={handleChangeTaxYear}
             onChangeFilingMode={handleChangeFilingMode}
-            onStartManual={() => setActiveStep('profile')}
-            onContinueToReview={() => setActiveStep('profile')}
+            onStartManual={() => {
+              setActiveStep('profile');
+              setMaxReachedStepIdx((prev) => Math.max(prev, 1));
+            }}
+            onContinueToReview={() => {
+              setActiveStep('profile');
+              setMaxReachedStepIdx((prev) => Math.max(prev, 1));
+            }}
             onOpenPrivacyInfo={() => setLegalModalTab('how-it-works')}
           />
         ) : (
@@ -326,7 +409,11 @@ export default function App() {
                 </div>
               )}
             {activeStep === 'profile' && (
-              <ProfileStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />
+              <ProfileStep
+                household={household}
+                onUpdateTaxpayer={handleUpdateTaxpayer}
+                onSwitchToCoupled={() => handleChangeFilingMode('coupled')}
+              />
             )}
             {activeStep === 'slips' && (
               <SlipsStep household={household} onUpdateTaxpayer={handleUpdateTaxpayer} />
@@ -373,15 +460,15 @@ export default function App() {
               <button
                 type="button"
                 disabled={currentStepIdx <= 0}
-                onClick={() => setActiveStep(STEPS[currentStepIdx - 1].id)}
+                onClick={() => setActiveStep(visibleSteps[currentStepIdx - 1].id)}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" /> Previous Step
               </button>
               <button
                 type="button"
-                disabled={currentStepIdx >= STEPS.length - 1}
-                onClick={() => setActiveStep(STEPS[currentStepIdx + 1].id)}
+                disabled={currentStepIdx >= visibleSteps.length - 1}
+                onClick={handleNextStep}
                 className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next Step <ChevronRight className="h-4 w-4" />
