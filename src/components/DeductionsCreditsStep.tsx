@@ -63,6 +63,23 @@ export function DeductionsCreditsStep({
   const fhsaUsedPct =
     effectiveFhsaCap > 0 ? Math.min(100, (tp.fhsaContribution / effectiveFhsaCap) * 100) : 0;
 
+  const hasRegisteredSavings = tp.rrspContribution > 0 || tp.fhsaContribution > 0;
+  const hasOtherDeductions =
+    tp.childcareExpenses > 0 ||
+    tp.movingExpenses > 0 ||
+    tp.carryingCharges > 0 ||
+    tp.otherDeductions > 0 ||
+    (tp.wageLossReplacementContributions ?? 0) > 0;
+  const hasCredits =
+    tp.eligibleTuition > 0 ||
+    tp.medicalExpenses > 0 ||
+    tp.charitableDonations > 0 ||
+    tp.homeBuyersAmount;
+
+  const [showRegisteredSavings, setShowRegisteredSavings] = useState(hasRegisteredSavings);
+  const [showOtherDeductions, setShowOtherDeductions] = useState(hasOtherDeductions);
+  const [showCredits, setShowCredits] = useState(hasCredits);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -102,7 +119,85 @@ export function DeductionsCreditsStep({
         )}
       </div>
 
+      {/* Progressive Questionnaire */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="text-xs font-bold tracking-wider text-slate-600 uppercase">
+          Deductions &amp; Credits Check
+        </div>
+        <p className="mt-0.5 text-[11px] text-slate-500">
+          Select Yes for any situations that apply to reveal the corresponding T1 / TP-1 fields.
+        </p>
+        <div className="mt-3 space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+            <span className="font-medium text-slate-800">
+              1. Did you contribute to an RRSP or FHSA for {household.taxYear}?
+            </span>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+              {(['yes', 'no'] as const).map((ans) => (
+                <button
+                  key={ans}
+                  type="button"
+                  onClick={() => setShowRegisteredSavings(ans === 'yes')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                    (ans === 'yes' ? showRegisteredSavings : !showRegisteredSavings)
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {ans}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+            <span className="font-medium text-slate-800">
+              2. Did you have childcare, moving, wage-loss replacement, or carrying charge deductions?
+            </span>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+              {(['yes', 'no'] as const).map((ans) => (
+                <button
+                  key={ans}
+                  type="button"
+                  onClick={() => setShowOtherDeductions(ans === 'yes')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                    (ans === 'yes' ? showOtherDeductions : !showOtherDeductions)
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {ans}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+            <span className="font-medium text-slate-800">
+              3. Did you have tuition, medical expenses, charitable donations, or buy a first home?
+            </span>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+              {(['yes', 'no'] as const).map((ans) => (
+                <button
+                  key={ans}
+                  type="button"
+                  onClick={() => setShowCredits(ans === 'yes')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                    (ans === 'yes' ? showCredits : !showCredits)
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {ans}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* RRSP & FHSA Trackers */}
+      {showRegisteredSavings && (
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* RRSP Card */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -187,8 +282,10 @@ export function DeductionsCreditsStep({
           </div>
         </div>
       </div>
+      )}
 
       {/* Other Deductions */}
+      {showOtherDeductions && (
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <ReceiptText className="h-4 w-4 text-indigo-600" />
@@ -223,8 +320,10 @@ export function DeductionsCreditsStep({
           />
         </div>
       </div>
+      )}
 
       {/* Non-Refundable Tax Credits */}
+      {showCredits && (
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <HeartHandshake className="h-4 w-4 text-indigo-600" />
@@ -277,6 +376,7 @@ export function DeductionsCreditsStep({
           </div>
         </label>
       </div>
+      )}
     </div>
   );
 }
