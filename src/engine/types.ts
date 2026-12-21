@@ -119,6 +119,18 @@ export interface TaxpayerInput {
   currentProvince?: string;
   residenceProvince: Province;
   maritalStatus: MaritalStatus;
+  maritalStatusChanged?: boolean;
+  maritalStatusChangeDate?: string;
+  canadianCitizen?: boolean;
+  electionsCanadaConsent?: boolean;
+  residencyStatusChanged?: boolean;
+  residencyChangeDate?: string;
+  residencyChangeType?: 'immigrated' | 'emigrated';
+  foreignPropertyOver100k?: boolean;
+  soldPrincipalResidence?: boolean;
+  deceasedTaxpayer?: boolean;
+  deceasedDate?: string;
+  craOnlineMail?: boolean;
   t4Slips: T4Slip[];
   t4aSlips: T4ASlip[];
   t5Slips: T5Slip[];

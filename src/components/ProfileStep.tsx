@@ -431,6 +431,381 @@ function TaxpayerProfileCard({
           </div>
         )}
       </div>
+
+      {/* Comprehensive CRA T1 General Questionnaire (Pages 1-2, Dynamic Follow-ups) */}
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <div className="text-xs font-bold tracking-wider text-slate-600 uppercase">
+          CRA T1 General Questionnaire (Pages 1–2)
+        </div>
+        <p className="mt-0.5 text-[11px] text-slate-500">
+          Answering Yes reveals any required follow-up dates, declarations, or forms.
+        </p>
+
+        <div className="mt-3 space-y-2.5 text-xs">
+          {/* 1. Canadian Citizen -> Elections Canada */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                1. Are you a Canadian citizen?
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['yes', 'no'] as const).map((ans) => {
+                  const active =
+                    ans === 'yes'
+                      ? taxpayer.canadianCitizen === true
+                      : taxpayer.canadianCitizen === false;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          canadianCitizen: ans === 'yes',
+                          electionsCanadaConsent:
+                            ans === 'no' ? false : taxpayer.electionsCanadaConsent,
+                        })
+                      }
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {taxpayer.canadianCitizen === true && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5 text-[11px] text-slate-700">
+                <span>
+                  Authorize CRA to share your name, address &amp; DOB with{' '}
+                  <strong>Elections Canada</strong>?
+                </span>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                  {(['yes', 'no'] as const).map((ans) => {
+                    const active =
+                      ans === 'yes'
+                        ? taxpayer.electionsCanadaConsent === true
+                        : taxpayer.electionsCanadaConsent === false;
+                    return (
+                      <button
+                        key={ans}
+                        type="button"
+                        onClick={() => onChange({ electionsCanadaConsent: ans === 'yes' })}
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize transition ${
+                          active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {ans}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 2. Marital status changed -> Date of change */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                2. Did your marital status change during {taxYear}?
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['yes', 'no'] as const).map((ans) => {
+                  const active =
+                    ans === 'yes'
+                      ? taxpayer.maritalStatusChanged === true
+                      : taxpayer.maritalStatusChanged === false;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() => onChange({ maritalStatusChanged: ans === 'yes' })}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {taxpayer.maritalStatusChanged === true && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t border-slate-200/80 pt-2.5">
+                <label className="text-[11px] font-medium text-slate-700">
+                  Date of change (YYYY-MM-DD):
+                </label>
+                <input
+                  type="date"
+                  value={taxpayer.maritalStatusChangeDate ?? ''}
+                  onChange={(e) => onChange({ maritalStatusChangeDate: e.target.value })}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 3. Became or ceased to be a resident of Canada */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                3. Did you become or cease to be a resident of Canada in {taxYear}?
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['yes', 'no'] as const).map((ans) => {
+                  const active =
+                    ans === 'yes'
+                      ? taxpayer.residencyStatusChanged === true
+                      : taxpayer.residencyStatusChanged === false;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() => onChange({ residencyStatusChanged: ans === 'yes' })}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {taxpayer.residencyStatusChanged === true && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t border-slate-200/80 pt-2.5 text-[11px]">
+                <select
+                  value={taxpayer.residencyChangeType ?? 'immigrated'}
+                  onChange={(e) =>
+                    onChange({
+                      residencyChangeType: e.target.value as 'immigrated' | 'emigrated',
+                    })
+                  }
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value="immigrated">Entry date (Immigrated to Canada)</option>
+                  <option value="emigrated">Departure date (Emigrated from Canada)</option>
+                </select>
+                <input
+                  type="date"
+                  value={taxpayer.residencyChangeDate ?? ''}
+                  onChange={(e) => onChange({ residencyChangeDate: e.target.value })}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 4. Current province different from Dec 31 province */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                4. Is your current province/territory different from Dec 31 ({taxpayer.residenceProvince})?
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['yes', 'no'] as const).map((ans) => {
+                  const hasDiff =
+                    Boolean(taxpayer.currentProvince?.trim()) &&
+                    taxpayer.currentProvince !== taxpayer.residenceProvince;
+                  const active = ans === 'yes' ? hasDiff : taxpayer.currentProvince === taxpayer.residenceProvince;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          currentProvince:
+                            ans === 'yes'
+                              ? taxpayer.residenceProvince === 'ON'
+                                ? 'QC'
+                                : 'ON'
+                              : taxpayer.residenceProvince,
+                        })
+                      }
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {Boolean(taxpayer.currentProvince?.trim()) &&
+              taxpayer.currentProvince !== taxpayer.residenceProvince && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t border-slate-200/80 pt-2.5">
+                  <label className="text-[11px] font-medium text-slate-700">
+                    Current Province / Territory:
+                  </label>
+                  <input
+                    type="text"
+                    value={taxpayer.currentProvince ?? ''}
+                    onChange={(e) =>
+                      onChange({ currentProvince: e.target.value.toUpperCase().slice(0, 2) })
+                    }
+                    maxLength={2}
+                    placeholder="e.g. BC"
+                    className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 uppercase focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+              )}
+          </div>
+
+          {/* 5. Foreign Property > $100,000 CAD (Form T1135) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                5. Did you own specified foreign property costing over $100,000 CAD in {taxYear}?
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['yes', 'no'] as const).map((ans) => {
+                  const active =
+                    ans === 'yes'
+                      ? taxpayer.foreignPropertyOver100k === true
+                      : taxpayer.foreignPropertyOver100k === false;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() => onChange({ foreignPropertyOver100k: ans === 'yes' })}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {taxpayer.foreignPropertyOver100k === true && (
+              <p className="mt-2 border-t border-slate-200/80 pt-2 text-[11px] text-amber-800">
+                <strong>Form T1135 Required:</strong> You must file a Foreign Income Verification
+                Statement (T1135) with the CRA by your filing deadline.
+              </p>
+            )}
+          </div>
+
+          {/* 6. Sold Principal Residence (Schedule 3 / T2091) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                6. Did you sell or dispose of your principal residence in {taxYear}?
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['yes', 'no'] as const).map((ans) => {
+                  const active =
+                    ans === 'yes'
+                      ? taxpayer.soldPrincipalResidence === true
+                      : taxpayer.soldPrincipalResidence === false;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() => onChange({ soldPrincipalResidence: ans === 'yes' })}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {taxpayer.soldPrincipalResidence === true && (
+              <p className="mt-2 border-t border-slate-200/80 pt-2 text-[11px] text-amber-800">
+                <strong>Schedule 3 &amp; Form T2091:</strong> Report the year of acquisition,
+                proceeds, and property address on Schedule 3 (and TP-274 if filing in Québec) to
+                claim the principal residence exemption.
+              </p>
+            )}
+          </div>
+
+          {/* 7. Deceased Taxpayer */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                7. Are you filing a final return for a deceased person?
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['yes', 'no'] as const).map((ans) => {
+                  const active =
+                    ans === 'yes'
+                      ? taxpayer.deceasedTaxpayer === true
+                      : taxpayer.deceasedTaxpayer === false;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() => onChange({ deceasedTaxpayer: ans === 'yes' })}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {taxpayer.deceasedTaxpayer === true && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t border-slate-200/80 pt-2.5">
+                <label className="text-[11px] font-medium text-slate-700">
+                  Date of death (YYYY-MM-DD):
+                </label>
+                <input
+                  type="date"
+                  value={taxpayer.deceasedDate ?? ''}
+                  onChange={(e) => onChange({ deceasedDate: e.target.value })}
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 8. CRA Online Mail */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                8. Register for CRA Online Mail email notifications?
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                {(['yes', 'no'] as const).map((ans) => {
+                  const active =
+                    ans === 'yes'
+                      ? taxpayer.craOnlineMail === true
+                      : taxpayer.craOnlineMail === false;
+                  return (
+                    <button
+                      key={ans}
+                      type="button"
+                      onClick={() => {
+                        onChange({ craOnlineMail: ans === 'yes' });
+                        if (ans === 'yes' && !showMailingSection) setShowMailingSection(true);
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize transition ${
+                        active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {ans}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {taxpayer.craOnlineMail === true && !taxpayer.email?.trim() && (
+              <p className="mt-2 border-t border-slate-200/80 pt-2 text-[11px] text-indigo-800">
+                Enter your <strong>Email Address</strong> in the identification section above to
+                receive CRA My Account email notifications.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
