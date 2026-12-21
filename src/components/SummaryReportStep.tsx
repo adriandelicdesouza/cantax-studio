@@ -5,8 +5,10 @@ import {
   FileDown,
   FileUp,
   Loader2,
+  Lock,
   Printer,
   Search,
+  Unlock,
 } from 'lucide-react';
 import type { HouseholdInput, HouseholdReturnResult, LineItem } from '../engine';
 import {
@@ -24,6 +26,9 @@ import { formatCurrency } from '../utils/format';
 interface SummaryReportStepProps {
   household: HouseholdInput;
   result: HouseholdReturnResult;
+  isExportUnlocked: boolean;
+  onRequestUnlock: () => void;
+  onLockExports: () => void;
   onExportJson: () => void;
   onPrint: () => void;
 }
@@ -146,6 +151,9 @@ function LineTableCard({
 export function SummaryReportStep({
   household,
   result,
+  isExportUnlocked,
+  onRequestUnlock,
+  onLockExports,
   onExportJson,
   onPrint,
 }: SummaryReportStepProps) {
@@ -189,6 +197,10 @@ export function SummaryReportStep({
   const handleGeneratePdf = async (
     kind: 'package' | 't1' | 'on428' | 'tp1' | 'cross'
   ) => {
+    if (!isExportUnlocked) {
+      onRequestUnlock();
+      return;
+    }
     setPdfBusy(kind);
     try {
       if (kind === 'package') {
@@ -305,6 +317,38 @@ export function SummaryReportStep({
 
       {/* Official CRA & Revenu Québec Fillable PDF Export Panel */}
       <div className="no-print rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/70 via-white to-white p-5 shadow-xs">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-white/80 px-3.5 py-2">
+          {isExportUnlocked ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                Official PDF Exports Unlocked (V2 Prototype)
+              </span>
+              <button
+                type="button"
+                onClick={onLockExports}
+                className="text-[11px] font-semibold text-slate-500 underline hover:text-slate-800"
+              >
+                Re-lock Paywall
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-950">
+                <Lock className="h-3.5 w-3.5 text-indigo-600" />
+                Official PDF Export · <strong>$4.99 CAD</strong> per return
+              </span>
+              <button
+                type="button"
+                onClick={onRequestUnlock}
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-indigo-700"
+              >
+                Unlock — $4.99
+              </button>
+            </>
+          )}
+        </div>
+
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">

@@ -29,6 +29,7 @@ import { DeductionsCreditsStep } from './components/DeductionsCreditsStep';
 import { Header } from './components/Header';
 import { LegalPrivacyModal, type LegalModalTab } from './components/LegalPrivacyModal';
 import { OptimizerStep } from './components/OptimizerStep';
+import { PaywallModal } from './components/PaywallModal';
 import { ProfileStep } from './components/ProfileStep';
 import { RefundSidebar } from './components/RefundSidebar';
 import { SlipsStep } from './components/SlipsStep';
@@ -70,6 +71,8 @@ export default function App() {
   const [selectedPresetId, setSelectedPresetId] = useState<string>('blank');
   const [activeStep, setActiveStep] = useState<StepId>('welcome');
   const [legalModalTab, setLegalModalTab] = useState<LegalModalTab | null>(null);
+  const [isExportUnlocked, setIsExportUnlocked] = useState(false);
+  const [paywallOpen, setPaywallOpen] = useState(false);
   const [toast, setToast] = useState<{ tone: 'info' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
@@ -355,6 +358,9 @@ export default function App() {
               <SummaryReportStep
                 household={household}
                 result={result}
+                isExportUnlocked={isExportUnlocked}
+                onRequestUnlock={() => setPaywallOpen(true)}
+                onLockExports={() => setIsExportUnlocked(false)}
                 onExportJson={() => exportHouseholdJson(household)}
                 onPrint={handlePrint}
               />
@@ -363,6 +369,9 @@ export default function App() {
               <ConfirmationStep
                 household={household}
                 result={result}
+                isExportUnlocked={isExportUnlocked}
+                onRequestUnlock={() => setPaywallOpen(true)}
+                onLockExports={() => setIsExportUnlocked(false)}
                 onJumpToProfile={() => setActiveStep('profile')}
                 onJumpToSlips={() => setActiveStep('slips')}
               />
@@ -449,7 +458,20 @@ export default function App() {
         openTab={legalModalTab}
         onSelectTab={setLegalModalTab}
         onClose={() => setLegalModalTab(null)}
-        onEraseLocalData={handleEraseLocalData}
+        onEraseLocalData={() => {
+          handleEraseLocalData();
+          setIsExportUnlocked(false);
+        }}
+      />
+
+      <PaywallModal
+        open={paywallOpen}
+        taxYear={household.taxYear}
+        onClose={() => setPaywallOpen(false)}
+        onBypassUnlock={() => {
+          setIsExportUnlocked(true);
+          setToast({ tone: 'info', message: 'Prototype paywall bypassed — PDF exports unlocked.' });
+        }}
       />
     </div>
   );

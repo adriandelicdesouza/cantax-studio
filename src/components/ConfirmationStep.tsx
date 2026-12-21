@@ -7,7 +7,9 @@ import {
   FileDown,
   FileUp,
   Loader2,
+  Lock,
   ShieldCheck,
+  Unlock,
 } from 'lucide-react';
 import type { HouseholdInput, HouseholdReturnResult } from '../engine';
 import {
@@ -26,6 +28,9 @@ import { formatCurrency } from '../utils/format';
 interface ConfirmationStepProps {
   household: HouseholdInput;
   result: HouseholdReturnResult;
+  isExportUnlocked: boolean;
+  onRequestUnlock: () => void;
+  onLockExports: () => void;
   onJumpToProfile: () => void;
   onJumpToSlips: () => void;
 }
@@ -33,6 +38,9 @@ interface ConfirmationStepProps {
 export function ConfirmationStep({
   household,
   result,
+  isExportUnlocked,
+  onRequestUnlock,
+  onLockExports,
   onJumpToProfile,
   onJumpToSlips,
 }: ConfirmationStepProps) {
@@ -80,6 +88,10 @@ export function ConfirmationStep({
       : null;
 
   const handleGeneratePdf = async (kind: 'package' | 't1' | 'on428' | 'tp1' | 'cross') => {
+    if (!isExportUnlocked) {
+      onRequestUnlock();
+      return;
+    }
     setPdfBusy(kind);
     try {
       if (kind === 'package') {
@@ -375,6 +387,38 @@ export function ConfirmationStep({
 
         {/* Export Actions (unlocked when confirmed) */}
         <div className="mt-4 border-t border-indigo-200/70 pt-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-white/80 px-3.5 py-2.5">
+            {isExportUnlocked ? (
+              <>
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
+                  <Unlock className="h-4 w-4 text-emerald-600" />
+                  Official PDF Exports Unlocked (V2 Prototype)
+                </div>
+                <button
+                  type="button"
+                  onClick={onLockExports}
+                  className="text-[11px] font-semibold text-slate-500 underline hover:text-slate-800"
+                >
+                  Re-lock Paywall
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 text-xs font-semibold text-indigo-950">
+                  <Lock className="h-4 w-4 text-indigo-600" />
+                  Official PDF Export · <span className="font-bold">$4.99 CAD</span> per return
+                </div>
+                <button
+                  type="button"
+                  onClick={onRequestUnlock}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-indigo-700"
+                >
+                  Unlock Exports — $4.99
+                </button>
+              </>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
