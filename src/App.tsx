@@ -480,7 +480,18 @@ export default function App() {
             <RefundSidebar
               household={household}
               result={result}
-              onJumpToCrossProvince={() => setActiveStep('cross-province')}
+              isCrossProvinceRelevant={isCrossProvinceRelevant}
+              canJumpToCrossProvince={
+                isCrossProvinceRelevant &&
+                isProfileValid &&
+                visibleSteps.findIndex((s) => s.id === 'cross-province') <= maxReachedStepIdx
+              }
+              onJumpToCrossProvince={() => {
+                const cpIdx = visibleSteps.findIndex((s) => s.id === 'cross-province');
+                if (isCrossProvinceRelevant && isProfileValid && cpIdx >= 0 && cpIdx <= maxReachedStepIdx) {
+                  setActiveStep('cross-province');
+                }
+              }}
             />
           </div>
         </div>

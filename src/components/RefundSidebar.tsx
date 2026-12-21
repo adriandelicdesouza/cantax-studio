@@ -5,12 +5,16 @@ import { formatCurrency, formatPercent, getScenarioMeta } from '../utils/format'
 interface RefundSidebarProps {
   household: HouseholdInput;
   result: HouseholdReturnResult;
+  isCrossProvinceRelevant: boolean;
+  canJumpToCrossProvince: boolean;
   onJumpToCrossProvince: () => void;
 }
 
 export function RefundSidebar({
   household,
   result,
+  isCrossProvinceRelevant,
+  canJumpToCrossProvince,
   onJumpToCrossProvince,
 }: RefundSidebarProps) {
   const isRefund = result.combinedNetBalance >= 0;
@@ -120,22 +124,38 @@ export function RefundSidebar({
         </div>
       </div>
 
-      {/* Cross-Province Scenario Pill */}
-      <button
-        type="button"
-        onClick={onJumpToCrossProvince}
-        className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${pillColors}`}
-      >
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-semibold">
-            <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{primaryScenario.shortLabel}</span>
+      {/* Filing Scenario Badge (only clickable when Cross-Province step is relevant & unlocked) */}
+      {isCrossProvinceRelevant && canJumpToCrossProvince ? (
+        <button
+          type="button"
+          onClick={onJumpToCrossProvince}
+          className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${pillColors}`}
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{primaryScenario.shortLabel}</span>
+            </div>
+            <p className="mt-0.5 text-[11px] opacity-85">
+              File: {result.primary.crossProvince.agenciesToFile.join(' + ')} · Inspect Lab →
+            </p>
           </div>
-          <p className="mt-0.5 text-[11px] opacity-85">
-            File: {result.primary.crossProvince.agenciesToFile.join(' + ')} · Inspect Lab →
-          </p>
+        </button>
+      ) : (
+        <div
+          className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left ${pillColors}`}
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{primaryScenario.shortLabel}</span>
+            </div>
+            <p className="mt-0.5 text-[11px] opacity-85">
+              File: {result.primary.crossProvince.agenciesToFile.join(' + ')}
+            </p>
+          </div>
         </div>
-      </button>
+      )}
 
       {/* Core Tax Metrics */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
