@@ -1348,14 +1348,101 @@ export async function generateQuebecTP1Pdf(
   return writer.finalize();
 }
 
+export async function generateOfficialScheduleRPdf(
+  taxYear: TaxYear,
+  taxpayer: TaxpayerInput,
+  result: TaxpayerReturnResult,
+  options?: { rqScheduleRLoader?: () => Promise<Uint8Array> }
+): Promise<Uint8Array | null> {
+  if (taxpayer.residenceProvince !== 'QC' && result.crossProvince.scheduleRQpipPayable <= 0) {
+    return null;
+  }
+  let bytes: Uint8Array | null = null;
+  try {
+    if (options?.rqScheduleRLoader) {
+      bytes = await options.rqScheduleRLoader();
+    } else if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      const res = await fetch('/forms/rq/tp1-r-25f.pdf');
+      if (res.ok) bytes = new Uint8Array(await res.arrayBuffer());
+    }
+  } catch {
+    bytes = null;
+  }
+  if (!bytes) return null;
+
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const page = doc.getPages()[0];
+  if (!page) return null;
+
+  const parts = getTaxpayerNameParts(taxpayer);
+  const headerLabel = [parts.fullName || taxpayer.name, taxpayer.sin ? `SIN: ${taxpayer.sin}` : '', `Tax Year ${taxYear}`]
+    .filter(Boolean)
+    .join(' · ');
+  if (headerLabel) {
+    page.drawText(sanitizePdfText(headerLabel.slice(0, 75)), {
+      x: 30,
+      y: 686,
+      size: 8.5,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  const cp = result.crossProvince;
+  const outsideQcInsurable = taxpayer.t4Slips
+    .filter((s) => s.provinceOfEmployment !== 'QC')
+    .reduce(
+      (sum, s) =>
+        sum +
+        (s.box56_qpipInsurableEarnings > 0 ? s.box56_qpipInsurableEarnings : s.box14_employmentIncome),
+      0
+    );
+  const qcInsurable = taxpayer.t4Slips
+    .filter((s) => s.provinceOfEmployment === 'QC')
+    .reduce(
+      (sum, s) =>
+        sum +
+        (s.box56_qpipInsurableEarnings > 0 ? s.box56_qpipInsurableEarnings : s.box14_employmentIncome),
+      0
+    );
+  const totalInsurable = Math.min(98000, outsideQcInsurable + qcInsurable);
+  const qpipPaid = taxpayer.t4Slips.reduce(
+    (sum, s) => sum + Math.max(s.box55_qpip, s.rl1BoxH_qpip),
+    0
+  );
+
+  const schRLines: [number, number][] = [
+    [615, outsideQcInsurable], // Line 10
+    [592, qcInsurable], // Line 11
+    [580, totalInsurable], // Line 12
+    [511, cp.scheduleRQpipPayable + qpipPaid], // Line 18
+    [489, qpipPaid], // Line 20
+    [434, cp.scheduleRQpipPayable], // Line 24 -> TP-1 Line 439
+  ];
+  for (const [y, val] of schRLines) {
+    if (val <= 0) continue;
+    page.drawText(fmtAmount(val), {
+      x: 515,
+      y,
+      size: 8.5,
+      font: fontBold,
+      color: COLOR_STAMP_INK,
+    });
+  }
+
+  return doc.save();
+}
+
 export async function generateCrossProvinceSchedulesPdf(
   taxYear: TaxYear,
   taxpayer: TaxpayerInput,
   result: TaxpayerReturnResult,
-  options?: { loader?: CraPdfLoader }
+  options?: { loader?: CraPdfLoader; rqScheduleRLoader?: () => Promise<Uint8Array> }
 ): Promise<Uint8Array> {
-  // Combine official CRA RC381 PDF with Revenu Québec Schedule R / Line 43800 reconciliation summary
+  // Combine official CRA RC381 PDF with official Revenu Québec Schedule R (when applicable) + reconciliation summary
   const rc381Bytes = await generateOfficialCraRc381Pdf(taxYear, taxpayer, result, options);
+  const schRBytes = await generateOfficialScheduleRPdf(taxYear, taxpayer, result, options);
   const cp = result.crossProvince;
 
   const summaryWriter = await OfficialFormWriter.create();
@@ -1392,7 +1479,7 @@ export async function generateCrossProvinceSchedulesPdf(
   const summaryBytes = await summaryWriter.finalize();
 
   const merged = await PDFDocument.create();
-  for (const partBytes of [summaryBytes, rc381Bytes]) {
+  for (const partBytes of [summaryBytes, rc381Bytes, ...(schRBytes ? [schRBytes] : [])]) {
     const src = await PDFDocument.load(partBytes);
     const copied = await merged.copyPages(src, src.getPageIndices());
     for (const p of copied) merged.addPage(p);
