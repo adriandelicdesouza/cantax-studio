@@ -35,7 +35,9 @@ export function LegalPrivacyModal({
   onClose,
   onEraseLocalData,
 }: LegalPrivacyModalProps) {
-  const [erasePhase, setErasePhase] = useState<'idle' | 'spinning' | 'crumpling' | 'done'>('idle');
+  const [erasePhase, setErasePhase] = useState<
+    'idle' | 'clearing-storage' | 'wiping-memory' | 'crumpling' | 'done'
+  >('idle');
   const timersRef = useRef<number[]>([]);
 
   const clearTimers = () => {
@@ -63,13 +65,14 @@ export function LegalPrivacyModal({
   const handleStartErase = () => {
     if (erasePhase !== 'idle') return;
     clearTimers();
-    setErasePhase('spinning');
+    setErasePhase('clearing-storage');
     onEraseLocalData();
 
-    const t1 = window.setTimeout(() => setErasePhase('crumpling'), 900);
-    const t2 = window.setTimeout(() => setErasePhase('done'), 2600);
-    const t3 = window.setTimeout(() => setErasePhase('idle'), 3500);
-    timersRef.current = [t1, t2, t3];
+    const t1 = window.setTimeout(() => setErasePhase('wiping-memory'), 1400);
+    const t2 = window.setTimeout(() => setErasePhase('crumpling'), 2800);
+    const t3 = window.setTimeout(() => setErasePhase('done'), 5200);
+    const t4 = window.setTimeout(() => setErasePhase('idle'), 7200);
+    timersRef.current = [t1, t2, t3, t4];
   };
 
   if (!openTab) return null;
@@ -145,17 +148,24 @@ export function LegalPrivacyModal({
         <div className="flex-1 overflow-y-auto px-6 py-5 text-sm leading-relaxed text-slate-700">
           {erasePhase !== 'idle' ? (
             <div className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-8 text-center">
-              {erasePhase === 'spinning' && (
+              {(erasePhase === 'clearing-storage' || erasePhase === 'wiping-memory') && (
                 <div className="flex flex-col items-center gap-4">
                   <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 shadow-xs ring-1 ring-rose-200">
                     <Loader2 className="h-8 w-8 animate-spin" />
                   </div>
-                  <div>
+                  <div className="space-y-1.5">
+                    <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                      {erasePhase === 'clearing-storage' ? 'Step 1 of 3' : 'Step 2 of 3'}
+                    </span>
                     <h3 className="text-base font-bold text-slate-900">
-                      Clearing Local Browser Storage…
+                      {erasePhase === 'clearing-storage'
+                        ? 'Clearing Browser Storage…'
+                        : 'Wiping Session Memory…'}
                     </h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Removing saved slips, profile details, and session state from this device.
+                    <p className="max-w-sm text-xs text-slate-500">
+                      {erasePhase === 'clearing-storage'
+                        ? 'Purging cantax_studio_v2 local storage keys and saved tax slips.'
+                        : 'Zeroing out in-memory taxpayer profile, SIN, and PDF buffers.'}
                     </p>
                   </div>
                 </div>
@@ -231,12 +241,15 @@ export function LegalPrivacyModal({
                       <line x1="60" y1="46" x2="58" y2="90" stroke="#ffe4e6" strokeWidth="4.5" strokeLinecap="round" />
                     </svg>
                   </div>
-                  <div>
+                  <div className="space-y-1.5">
+                    <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                      Step 3 of 3
+                    </span>
                     <h3 className="text-base font-bold text-slate-900">
-                      Shredding &amp; Discarding Session Data…
+                      Shredding &amp; Discarding Return Data…
                     </h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Your tax return and local storage keys have been purged.
+                    <p className="text-xs text-slate-500">
+                      Crumpling temporary tax calculations and discarding from this device.
                     </p>
                   </div>
                 </div>

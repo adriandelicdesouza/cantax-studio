@@ -87,21 +87,21 @@
 }
 
 .animate-cantax-doc-crumple {
-  animation: cantax-doc-crumple 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: cantax-doc-crumple 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-cantax-ball-toss {
-  animation: cantax-ball-toss 1.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: cantax-ball-toss 2.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .animate-cantax-lid-open {
   transform-origin: 78px 24px;
-  animation: cantax-lid-open 1.6s ease-in-out forwards;
+  animation: cantax-lid-open 2.4s ease-in-out forwards;
 }
 
 .animate-cantax-bin-bump {
   transform-origin: center bottom;
-  animation: cantax-bin-bump 1.6s ease-out forwards;
+  animation: cantax-bin-bump 2.4s ease-out forwards;
 }
 
 @media print {
