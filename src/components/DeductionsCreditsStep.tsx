@@ -215,6 +215,12 @@ export function DeductionsCreditsStep({
             value={tp.otherDeductions}
             onChange={(v) => updateTp({ otherDeductions: v })}
           />
+          <CurrencyField
+            label="Wage-Loss Replacement Contributions (Line 10100 offset)"
+            value={tp.wageLossReplacementContributions ?? 0}
+            onChange={(v) => updateTp({ wageLossReplacementContributions: v })}
+            subtitle="Employee-paid contributions that reduce taxable employment income"
+          />
         </div>
       </div>
 

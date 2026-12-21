@@ -144,6 +144,7 @@ export interface TaxpayerInput {
   movingExpenses: number;
   carryingCharges: number;
   otherDeductions: number;
+  wageLossReplacementContributions?: number;
   eligibleTuition: number;
   medicalExpenses: number;
   charitableDonations: number;

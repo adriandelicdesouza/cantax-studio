@@ -35,9 +35,12 @@ export function extractSlipIncomeSummary(
 ): SlipIncomeSummary {
   const { federal: fed } = getTaxTable(taxYear);
 
-  const employmentIncome = round2(
-    taxpayer.t4Slips.reduce((sum, t4) => sum + Math.max(0, t4.box14_employmentIncome), 0)
+  const grossEmploymentIncome = taxpayer.t4Slips.reduce(
+    (sum, t4) => sum + Math.max(0, t4.box14_employmentIncome),
+    0
   );
+  const wageLossOffset = Math.max(0, taxpayer.wageLossReplacementContributions ?? 0);
+  const employmentIncome = round2(Math.max(0, grossEmploymentIncome - wageLossOffset));
   const rppContribution = round2(
     taxpayer.t4Slips.reduce((sum, t4) => sum + Math.max(0, t4.box20_rpp), 0)
   );

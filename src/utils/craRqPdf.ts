@@ -506,6 +506,26 @@ export async function generateCraT1Pdf(
     }
   }
 
+  // Stamp CRA T1 Page 2 declarations (Elections Canada & Foreign Property Line 26600)
+  if (pages[1]) {
+    const page2 = pages[1];
+    const markYesNo = (val: boolean | undefined, y: number) => {
+      if (typeof val !== 'boolean') return;
+      page2.drawText('X', {
+        x: val ? 504 : 552,
+        y,
+        size: 10,
+        font: fontBold,
+        color: COLOR_STAMP_INK,
+      });
+    };
+    markYesNo(taxpayer.canadianCitizen, 665);
+    if (taxpayer.canadianCitizen === true) {
+      markYesNo(taxpayer.electionsCanadaConsent, 626);
+    }
+    markYesNo(taxpayer.foreignPropertyOver100k, 340);
+  }
+
   return doc.save();
 }
 
@@ -1077,11 +1097,164 @@ function groupLinesToSections(lines: LineItem[], prefix: string): FormSection[] 
   return Array.from(map.values());
 }
 
+const TP1_25F_LINE_COORDS: Record<string, { p: number; x: number; y: number }> = {
+  '101': { p: 1, x: 515, y: 442 },
+  '107': { p: 1, x: 515, y: 390 },
+  '128': { p: 1, x: 515, y: 278 },
+  '130': { p: 1, x: 515, y: 266 },
+  '139': { p: 1, x: 515, y: 214 },
+  '154': { p: 1, x: 515, y: 134 },
+  '199': { p: 1, x: 515, y: 109 },
+  '205': { p: 2, x: 400, y: 695 },
+  '214': { p: 2, x: 400, y: 638 },
+  '231': { p: 2, x: 400, y: 561 },
+  '248': { p: 2, x: 400, y: 436 },
+  '250': { p: 2, x: 400, y: 420 },
+  '275': { p: 2, x: 515, y: 349 },
+  '299': { p: 2, x: 515, y: 140 },
+  '350': { p: 3, x: 515, y: 720 },
+  '395': { p: 3, x: 515, y: 443 },
+  '399': { p: 3, x: 515, y: 340 },
+  '413': { p: 3, x: 515, y: 226 },
+  '422': { p: 3, x: 400, y: 168 },
+  '430': { p: 3, x: 515, y: 131 },
+  '431': { p: 3, x: 515, y: 119 },
+  '439': { p: 4, x: 515, y: 651 },
+  '447': { p: 4, x: 515, y: 571 },
+  '450': { p: 4, x: 515, y: 559 },
+  '451': { p: 4, x: 400, y: 519 },
+  '454': { p: 4, x: 400, y: 446 },
+  '462': { p: 4, x: 400, y: 357 },
+  '470': { p: 4, x: 515, y: 287 },
+  '474': { p: 4, x: 235, y: 244 },
+  '475': { p: 4, x: 515, y: 244 },
+  '479': { p: 4, x: 515, y: 199 },
+};
+
 export async function generateQuebecTP1Pdf(
   taxYear: TaxYear,
   taxpayer: TaxpayerInput,
-  result: TaxpayerReturnResult
+  result: TaxpayerReturnResult,
+  options?: { rqLoader?: () => Promise<Uint8Array> }
 ): Promise<Uint8Array> {
+  let officialBytes: Uint8Array | null = null;
+  try {
+    if (options?.rqLoader) {
+      officialBytes = await options.rqLoader();
+    } else if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      const res = await fetch('/forms/rq/tp1-25f.pdf');
+      if (res.ok) officialBytes = new Uint8Array(await res.arrayBuffer());
+    }
+  } catch {
+    officialBytes = null;
+  }
+
+  if (officialBytes) {
+    const doc = await PDFDocument.load(officialBytes, { ignoreEncryption: true });
+    const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const pages = doc.getPages();
+
+    if (pages[0]) {
+      const p1 = pages[0];
+      const parts = getTaxpayerNameParts(taxpayer);
+      if (parts.last) {
+        p1.drawText(sanitizePdfText(parts.last.slice(0, 30)), {
+          x: 48,
+          y: 574,
+          size: 9.5,
+          font: fontBold,
+          color: COLOR_STAMP_INK,
+        });
+      }
+      if (parts.firstAndMiddle) {
+        p1.drawText(sanitizePdfText(parts.firstAndMiddle.slice(0, 28)), {
+          x: 328,
+          y: 574,
+          size: 9.5,
+          font: fontBold,
+          color: COLOR_STAMP_INK,
+        });
+      }
+      const cleanSin = (taxpayer.sin ?? '').replace(/\D/g, '').slice(0, 9);
+      if (cleanSin.length === 9) {
+        p1.drawText(`${cleanSin.slice(0, 3)} ${cleanSin.slice(3, 6)} ${cleanSin.slice(6, 9)}`, {
+          x: 48,
+          y: 549,
+          size: 9.5,
+          font: fontBold,
+          color: COLOR_STAMP_INK,
+        });
+      }
+      const dobYear = taxpayer.birthYear ? String(taxpayer.birthYear) : '';
+      const dobMonth = taxpayer.birthMonth ? String(taxpayer.birthMonth).padStart(2, '0') : '';
+      const dobDay = taxpayer.birthDay ? String(taxpayer.birthDay).padStart(2, '0') : '';
+      if (dobYear) {
+        p1.drawText([dobYear, dobMonth, dobDay].filter(Boolean).join('-'), {
+          x: 186,
+          y: 549,
+          size: 9.5,
+          font: fontBold,
+          color: COLOR_STAMP_INK,
+        });
+      }
+      if (taxpayer.mailingAddress?.trim()) {
+        p1.drawText(sanitizePdfText(taxpayer.mailingAddress.trim().slice(0, 44)), {
+          x: 192,
+          y: 454,
+          size: 9,
+          font: fontBold,
+          color: COLOR_STAMP_INK,
+        });
+      }
+      if (taxpayer.city?.trim()) {
+        p1.drawText(sanitizePdfText(taxpayer.city.trim().slice(0, 28)), {
+          x: 48,
+          y: 428,
+          size: 9,
+          font: fontBold,
+          color: COLOR_STAMP_INK,
+        });
+      }
+      const mailProv = taxpayer.mailingProvince?.trim() || taxpayer.residenceProvince;
+      if (mailProv) {
+        p1.drawText(sanitizePdfText(mailProv), {
+          x: 446,
+          y: 428,
+          size: 9,
+          font: fontBold,
+          color: COLOR_STAMP_INK,
+        });
+      }
+      if (taxpayer.postalCode?.trim()) {
+        p1.drawText(sanitizePdfText(taxpayer.postalCode.trim()), {
+          x: 500,
+          y: 428,
+          size: 9,
+          font: fontBold,
+          color: COLOR_STAMP_INK,
+        });
+      }
+    }
+
+    if (result.quebec) {
+      for (const item of result.quebec.lines) {
+        if (item.amount === 0) continue;
+        const loc = TP1_25F_LINE_COORDS[item.line];
+        if (loc && pages[loc.p]) {
+          pages[loc.p].drawText(fmtAmount(item.amount), {
+            x: loc.x,
+            y: loc.y,
+            size: 8.5,
+            font: fontBold,
+            color: COLOR_STAMP_INK,
+          });
+        }
+      }
+    }
+
+    return doc.save();
+  }
+
   const writer = await OfficialFormWriter.create();
   writer.addForm({
     agency: 'Revenu Québec',
