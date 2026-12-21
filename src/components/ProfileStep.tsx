@@ -596,10 +596,11 @@ function TaxpayerProfileCard({
               </span>
               <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
                 {(['yes', 'no'] as const).map((ans) => {
+                  const isAnswered = Boolean(taxpayer.currentProvince?.trim());
                   const hasDiff =
-                    Boolean(taxpayer.currentProvince?.trim()) &&
+                    isAnswered &&
                     taxpayer.currentProvince !== taxpayer.residenceProvince;
-                  const active = ans === 'yes' ? hasDiff : !hasDiff;
+                  const active = ans === 'yes' ? hasDiff : isAnswered && !hasDiff;
                   return (
                     <button
                       key={ans}

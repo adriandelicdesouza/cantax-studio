@@ -83,6 +83,7 @@ function isTaxpayerProfileComplete(tp: TaxpayerInput): boolean {
   if (tp.maritalStatusChanged && !tp.maritalStatusChangeDate?.trim()) return false;
   if (typeof tp.residencyStatusChanged !== 'boolean') return false;
   if (tp.residencyStatusChanged && !tp.residencyChangeDate?.trim()) return false;
+  if (!tp.currentProvince?.trim()) return false;
   if (typeof tp.foreignPropertyOver100k !== 'boolean') return false;
   if (typeof tp.soldPrincipalResidence !== 'boolean') return false;
   if (typeof tp.deceasedTaxpayer !== 'boolean') return false;
