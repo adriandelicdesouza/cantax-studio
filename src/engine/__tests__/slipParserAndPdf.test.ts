@@ -34,10 +34,10 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
     const sampleT4 = `
       T4 Statement of Remuneration Paid
       Tax Year: 2025
-      Employer's name: Ottawa Tech Corp
+      Employer's name: Toronto Tech Corp
       Last name: Tremblay
       First name: Alex
-      123 Rue Laurier, Gatineau QC J8X 3A1
+      450 Rue Sherbrooke, Montreal QC H2L 1J8
       Box 10 Province of employment: ON
       Box 14 Employment income: $98,000.00
       Box 16 Employee's CPP contributions: $4,034.10
@@ -48,7 +48,7 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
       Box 26 CPP/QPP pensionable earnings: $81,200.00
     `;
 
-    const parsed = parseTaxDocumentText('2025-T4-OttawaTech.pdf', sampleT4);
+    const parsed = parseTaxDocumentText('2025-T4-TorontoTech.pdf', sampleT4);
     expect(parsed).toHaveLength(1);
     expect(parsed[0].docType).toBe('T4');
     expect(parsed[0].detectedTaxYear).toBe(2025);
@@ -62,9 +62,9 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
 
     expect(updated.primary.name).toBe('Alex Tremblay');
     expect(updated.primary.residenceProvince).toBe('QC');
-    expect(updated.primary.mailingAddress).toBe('123 Rue Laurier');
-    expect(updated.primary.city).toBe('Gatineau');
-    expect(updated.primary.postalCode).toBe('J8X 3A1');
+    expect(updated.primary.mailingAddress).toBe('450 Rue Sherbrooke');
+    expect(updated.primary.city).toBe('Montreal');
+    expect(updated.primary.postalCode).toBe('H2L 1J8');
     expect(updated.primary.t4Slips).toHaveLength(1);
 
     const calcRes = calculateHouseholdReturn(updated);
@@ -72,7 +72,7 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
     expect(audit.filledIdentityCount).toBeGreaterThanOrEqual(7);
     expect(audit.craLinesPopulated).toBeGreaterThan(5);
     const t4 = updated.primary.t4Slips[0];
-    expect(t4.employerName).toBe('Ottawa Tech Corp');
+    expect(t4.employerName).toBe('Toronto Tech Corp');
     expect(t4.provinceOfEmployment).toBe('ON');
     expect(t4.box14_employmentIncome).toBe(98000);
     expect(t4.box16_cpp).toBe(4034.1);
@@ -84,7 +84,7 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
   it('links standalone Relevé 1 (RL-1) with French formatting onto an existing QC T4 slip', () => {
     const t4Text = `
       T4 Statement of Remuneration Paid 2025
-      Employer's name: Gatineau Aerospace Inc.
+      Employer's name: Montreal Aerospace Inc.
       Box 10: QC
       Box 14 Employment income: 92,000.00
       Box 17 QPP contributions: 4,339.20
@@ -93,7 +93,7 @@ describe('Document Drag-and-Drop Slip Parser & Autofill', () => {
     `;
     const rl1Text = `
       Relevé 1 — Revenus d'emploi et revenus divers 2025
-      Nom de l'employeur: Gatineau Aerospace Inc.
+      Nom de l'employeur: Montreal Aerospace Inc.
       Case A Revenus d'emploi: 92 000,00
       Case B.A Cotisations au RRQ: 4 339,20
       Case C Cotisations à l'assurance-emploi: 860,67
@@ -235,24 +235,24 @@ describe('Official CRA & Revenu Québec PDF Package Output', () => {
     const t4Text = `
       T4 Statement of Remuneration Paid 2025
       Employer's name: Federal Agency
-      Last name: Delic de Souza
-      First name: Adrian
+      Last name: Van Der Berg
+      First name: Jordan
       Middle name: M.
       Box 10: ON
       Box 14 Employment income: $85,000.00
     `;
-    const parsed = parseTaxDocumentText('t4-adrian.pdf', t4Text);
-    expect(parsed[0].detectedFirstName).toBe('Adrian');
+    const parsed = parseTaxDocumentText('t4-jordan.pdf', t4Text);
+    expect(parsed[0].detectedFirstName).toBe('Jordan');
     expect(parsed[0].detectedMiddleName).toBe('M.');
-    expect(parsed[0].detectedLastName).toBe('Delic de Souza');
+    expect(parsed[0].detectedLastName).toBe('Van Der Berg');
 
     const household = applyParsedDocumentsToHousehold(createBlankHousehold(), parsed, 'primary');
     const parts = getTaxpayerNameParts(household.primary);
-    expect(parts.first).toBe('Adrian');
+    expect(parts.first).toBe('Jordan');
     expect(parts.middle).toBe('M.');
-    expect(parts.last).toBe('Delic de Souza');
-    expect(parts.firstAndMiddle).toBe('Adrian M.');
-    expect(parts.fullName).toBe('Adrian M. Delic de Souza');
+    expect(parts.last).toBe('Van Der Berg');
+    expect(parts.firstAndMiddle).toBe('Jordan M.');
+    expect(parts.fullName).toBe('Jordan M. Van Der Berg');
 
     // Verify official PDF AcroForm template filling places first+middle and compound last name cleanly
     const template = await PDFDocument.create();
@@ -271,8 +271,8 @@ describe('Official CRA & Revenu Québec PDF Package Output', () => {
     );
     const verifyDoc = await PDFDocument.load(filled.pdfBytes);
     const verifyForm = verifyDoc.getForm();
-    expect(verifyForm.getTextField('FirstName').getText()).toBe('Adrian M.');
-    expect(verifyForm.getTextField('LastName').getText()).toBe('Delic de Souza');
+    expect(verifyForm.getTextField('FirstName').getText()).toBe('Jordan M.');
+    expect(verifyForm.getTextField('LastName').getText()).toBe('Van Der Berg');
     expect(verifyForm.getTextField('f1_Line10100').getText()).toBe('85,000.00');
   });
 

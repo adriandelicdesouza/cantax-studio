@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calculateHouseholdReturn, getPresetById, round2 } from '../index';
 
 describe('ON ↔ QC Cross-Province Filing Rules', () => {
-  it('reconciles Live QC / Work ON (Ottawa-Gatineau commuter) accurately', () => {
+  it('reconciles Live QC / Work ON (Toronto-Montreal commuter) accurately', () => {
     const input = getPresetById('qc-live-on-work');
     const result = calculateHouseholdReturn(input);
     const { primary } = result;

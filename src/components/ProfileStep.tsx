@@ -124,7 +124,7 @@ function TaxpayerProfileCard({
             type="text"
             value={taxpayer.firstName ?? nameParts.first}
             onChange={(e) => updateNamePart('firstName', e.target.value)}
-            placeholder="e.g. Adrian"
+            placeholder="First name"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
           />
         </div>
@@ -150,7 +150,7 @@ function TaxpayerProfileCard({
             type="text"
             value={taxpayer.lastName ?? nameParts.last}
             onChange={(e) => updateNamePart('lastName', e.target.value)}
-            placeholder="e.g. Delic de Souza"
+            placeholder="Last name"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
           />
         </div>
@@ -254,7 +254,7 @@ function TaxpayerProfileCard({
               type="text"
               value={taxpayer.mailingAddress ?? ''}
               onChange={(e) => onChange({ mailingAddress: e.target.value })}
-              placeholder="e.g. 123 Rue Laurier, Apt 4"
+              placeholder="e.g. 250 Yonge St, Unit 4"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
             />
           </div>
@@ -287,7 +287,7 @@ function TaxpayerProfileCard({
               type="text"
               value={taxpayer.city ?? ''}
               onChange={(e) => onChange({ city: e.target.value })}
-              placeholder="e.g. Ottawa / Gatineau"
+              placeholder="City"
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
             />
           </div>
@@ -310,7 +310,7 @@ function TaxpayerProfileCard({
               type="text"
               value={taxpayer.postalCode ?? ''}
               onChange={(e) => onChange({ postalCode: e.target.value.toUpperCase().slice(0, 7) })}
-              placeholder="e.g. K1A 0B1"
+              placeholder="A1A 1A1"
               maxLength={7}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 uppercase tabular-nums focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
             />

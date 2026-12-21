@@ -1,8 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  CheckCircle2,
   FileText,
   HardDrive,
   Laptop,
+  Loader2,
   Lock,
   Scale,
   ShieldCheck,
@@ -33,14 +35,42 @@ export function LegalPrivacyModal({
   onClose,
   onEraseLocalData,
 }: LegalPrivacyModalProps) {
+  const [erasePhase, setErasePhase] = useState<'idle' | 'spinning' | 'crumpling' | 'done'>('idle');
+  const timersRef = useRef<number[]>([]);
+
+  const clearTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
+
   useEffect(() => {
-    if (!openTab) return;
+    if (!openTab) {
+      clearTimers();
+      setErasePhase('idle');
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && erasePhase === 'idle') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [openTab, onClose]);
+  }, [openTab, onClose, erasePhase]);
+
+  useEffect(() => {
+    return () => clearTimers();
+  }, []);
+
+  const handleStartErase = () => {
+    if (erasePhase !== 'idle') return;
+    clearTimers();
+    setErasePhase('spinning');
+    onEraseLocalData();
+
+    const t1 = window.setTimeout(() => setErasePhase('crumpling'), 900);
+    const t2 = window.setTimeout(() => setErasePhase('done'), 2600);
+    const t3 = window.setTimeout(() => setErasePhase('idle'), 3500);
+    timersRef.current = [t1, t2, t3];
+  };
 
   if (!openTab) return null;
 
@@ -50,7 +80,9 @@ export function LegalPrivacyModal({
       role="dialog"
       aria-modal="true"
       aria-label="Privacy, Terms, and Legal Information"
-      onClick={onClose}
+      onClick={() => {
+        if (erasePhase === 'idle') onClose();
+      }}
     >
       <div
         className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
@@ -73,39 +105,161 @@ export function LegalPrivacyModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              if (erasePhase === 'idle') onClose();
+            }}
+            disabled={erasePhase !== 'idle'}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-40"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-1 border-b border-slate-200 bg-white px-5 py-2.5">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = openTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onSelectTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        {erasePhase === 'idle' && (
+          <div className="flex flex-wrap gap-1 border-b border-slate-200 bg-white px-5 py-2.5">
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const active = openTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onSelectTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-        {/* Scrollable Content */}
+        {/* Scrollable Content (replaced by full-box animation during erase) */}
         <div className="flex-1 overflow-y-auto px-6 py-5 text-sm leading-relaxed text-slate-700">
+          {erasePhase !== 'idle' ? (
+            <div className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-8 text-center">
+              {erasePhase === 'spinning' && (
+                <div className="flex flex-col items-center gap-4">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 shadow-xs ring-1 ring-rose-200">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Clearing Local Browser Storage…
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Removing saved slips, profile details, and session state from this device.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {erasePhase === 'crumpling' && (
+                <div className="flex w-full max-w-md flex-col items-center gap-5">
+                  <div className="relative flex h-44 w-full items-end justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white px-8 pb-5 shadow-inner">
+                    {/* Document sheet being crumpled */}
+                    <svg
+                      viewBox="0 0 80 96"
+                      className="animate-cantax-doc-crumple absolute bottom-8 left-16 h-24 w-20 drop-shadow-sm"
+                      aria-hidden="true"
+                    >
+                      <rect
+                        x="4"
+                        y="4"
+                        width="72"
+                        height="88"
+                        rx="6"
+                        fill="#ffffff"
+                        stroke="#cbd5e1"
+                        strokeWidth="3"
+                      />
+                      <rect x="14" y="16" width="36" height="6" rx="2" fill="#f43f5e" opacity="0.7" />
+                      <rect x="14" y="30" width="52" height="5" rx="2" fill="#94a3b8" />
+                      <rect x="14" y="42" width="44" height="5" rx="2" fill="#94a3b8" />
+                      <rect x="14" y="54" width="48" height="5" rx="2" fill="#cbd5e1" />
+                      <rect x="14" y="66" width="32" height="5" rx="2" fill="#cbd5e1" />
+                    </svg>
+
+                    {/* Crumpled paper ball arcing into the bin */}
+                    <svg
+                      viewBox="0 0 48 48"
+                      className="animate-cantax-ball-toss absolute bottom-12 left-1/2 h-11 w-11 -translate-x-1/2 drop-shadow-md"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M24 5 L34 9 L42 18 L40 31 L31 41 L17 42 L8 33 L6 19 L14 9 Z"
+                        fill="#f8fafc"
+                        stroke="#64748b"
+                        strokeWidth="2.5"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M14 14 L23 22 L33 14 M12 28 L22 25 L34 31 M22 22 L21 36"
+                        fill="none"
+                        stroke="#94a3b8"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+
+                    {/* Stylized red trash bin on the right */}
+                    <svg
+                      viewBox="0 0 96 110"
+                      className="animate-cantax-bin-bump ml-36 h-28 w-24 drop-shadow-sm"
+                      aria-hidden="true"
+                    >
+                      {/* Lid (hinged on right so left opens toward incoming paper) */}
+                      <g className="animate-cantax-lid-open">
+                        <rect x="14" y="20" width="68" height="9" rx="4.5" fill="#be123c" />
+                        <rect x="37" y="12" width="22" height="8" rx="4" fill="#e11d48" />
+                      </g>
+                      {/* Bin body */}
+                      <path
+                        d="M20 33 L76 33 L70 96 C69.5 101 66 104 61 104 L35 104 C30 104 26.5 101 26 96 Z"
+                        fill="#e11d48"
+                      />
+                      {/* Clean vertical cutouts */}
+                      <line x1="36" y1="46" x2="38" y2="90" stroke="#ffe4e6" strokeWidth="4.5" strokeLinecap="round" />
+                      <line x1="48" y1="46" x2="48" y2="90" stroke="#ffe4e6" strokeWidth="4.5" strokeLinecap="round" />
+                      <line x1="60" y1="46" x2="58" y2="90" stroke="#ffe4e6" strokeWidth="4.5" strokeLinecap="round" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Shredding &amp; Discarding Session Data…
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Your tax return and local storage keys have been purged.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {erasePhase === 'done' && (
+                <div className="flex flex-col items-center gap-3">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 shadow-xs ring-1 ring-emerald-200">
+                    <CheckCircle2 className="h-9 w-9" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-emerald-950">
+                      All Data Permanently Erased
+                    </h3>
+                    <p className="mt-1 text-xs text-emerald-700">
+                      This browser now has a completely blank slate.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
           {openTab === 'how-it-works' && (
             <div className="space-y-5">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
@@ -218,10 +372,7 @@ export function LegalPrivacyModal({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    onEraseLocalData();
-                    onClose();
-                  }}
+                  onClick={handleStartErase}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -445,6 +596,8 @@ export function LegalPrivacyModal({
               </section>
             </div>
           )}
+            </>
+          )}
         </div>
 
         {/* Modal Footer */}
@@ -454,8 +607,11 @@ export function LegalPrivacyModal({
           </span>
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            onClick={() => {
+              if (erasePhase === 'idle') onClose();
+            }}
+            disabled={erasePhase !== 'idle'}
+            className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40"
           >
             Close
           </button>

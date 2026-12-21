@@ -78,10 +78,10 @@ export function createEmptyTaxpayer(
 export const PRESETS: PresetDefinition[] = [
   {
     id: 'qc-live-on-work',
-    name: 'Ottawa–Gatineau Commuter (Live QC, Work ON)',
+    name: 'Toronto–Montreal Commuter (Live QC, Work ON)',
     shortLabel: 'Live QC, Work ON',
     description:
-      'Quebec resident commuting to an Ottawa employer: triggers Line 43800 ↔ TP-1 Line 454 transfer, Schedule R QPIP, and CRA Line 45000 EI overpayment refund.',
+      'Quebec resident commuting to a Toronto employer: triggers Line 43800 ↔ TP-1 Line 454 transfer, Schedule R QPIP, and CRA Line 45000 EI overpayment refund.',
     build: (): HouseholdInput => ({
       taxYear: 2025,
       filingMode: 'individual',
@@ -91,7 +91,7 @@ export const PRESETS: PresetDefinition[] = [
         t4Slips: [
           {
             id: 't4-on-1',
-            employerName: 'Ottawa Federal Tech Corp',
+            employerName: 'Toronto Metro Tech Corp',
             provinceOfEmployment: 'ON',
             box14_employmentIncome: 98000,
             box16_cpp: 4034.1,
@@ -134,7 +134,7 @@ export const PRESETS: PresetDefinition[] = [
   },
   {
     id: 'on-live-qc-work',
-    name: 'Gatineau Employer / Ottawa Home (Live ON, Work QC)',
+    name: 'Montreal Employer / Toronto Home (Live ON, Work QC)',
     shortLabel: 'Live ON, Work QC',
     description:
       'Ontario resident working in Quebec with T4 + RL-1: files CRA only, credits RL-1 Box E on CRA Line 43700, refunds excess QPP on Line 44800, and excludes RL-1 Box J.',
@@ -147,7 +147,7 @@ export const PRESETS: PresetDefinition[] = [
         t4Slips: [
           {
             id: 't4-qc-1',
-            employerName: 'Gatineau Aerospace Inc.',
+            employerName: 'Montreal Aerospace Inc.',
             provinceOfEmployment: 'QC',
             box14_employmentIncome: 92000,
             box16_cpp: 0,

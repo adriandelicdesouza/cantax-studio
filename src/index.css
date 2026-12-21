@@ -11,6 +11,99 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes cantax-doc-crumple {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(18px, -10px) scale(0.75, 0.85) rotate(-12deg);
+  }
+  50% {
+    opacity: 0;
+    transform: translate(35px, -16px) scale(0.25) rotate(24deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(35px, -16px) scale(0.2) rotate(24deg);
+  }
+}
+
+@keyframes cantax-ball-toss {
+  0%,
+  30% {
+    opacity: 0;
+    transform: translate(-90px, -12px) scale(0.4) rotate(0deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translate(-72px, -22px) scale(1.05) rotate(90deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(10px, -68px) scale(0.95) rotate(270deg);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(78px, -8px) scale(0.72) rotate(450deg);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translate(82px, 16px) scale(0.35) rotate(540deg);
+  }
+}
+
+@keyframes cantax-lid-open {
+  0%,
+  40% {
+    transform: rotate(0deg);
+  }
+  58%,
+  86% {
+    transform: rotate(42deg) translate(2px, -6px);
+  }
+  95%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes cantax-bin-bump {
+  0%,
+  80% {
+    transform: scale(1);
+  }
+  88% {
+    transform: scale(1.08, 0.92) translateY(3px);
+  }
+  95% {
+    transform: scale(0.97, 1.03) translateY(-1px);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-cantax-doc-crumple {
+  animation: cantax-doc-crumple 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-cantax-ball-toss {
+  animation: cantax-ball-toss 1.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animate-cantax-lid-open {
+  transform-origin: 78px 24px;
+  animation: cantax-lid-open 1.6s ease-in-out forwards;
+}
+
+.animate-cantax-bin-bump {
+  transform-origin: center bottom;
+  animation: cantax-bin-bump 1.6s ease-out forwards;
+}
+
 @media print {
   /* Zero @page margins + cleared margin boxes remove browser corner headers/footers */
   @page {
