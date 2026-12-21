@@ -307,7 +307,13 @@ export function SummaryReportStep({
           </button>
           <button
             type="button"
-            onClick={onPrint}
+            onClick={() => {
+              if (!isExportUnlocked) {
+                onRequestUnlock();
+                return;
+              }
+              onPrint();
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
           >
             <Printer className="h-3.5 w-3.5" /> Print / Save PDF
@@ -575,46 +581,79 @@ export function SummaryReportStep({
         </label>
       </div>
 
-      {/* CRA T1 General */}
-      {(formFilter === 'all' || formFilter === 'federal') && (
-        <LineTableCard
-          title={`Federal CRA T1 General (${result.taxYear})`}
-          subtitle={`${tpInput.name || 'Taxpayer'} · Net Balance: ${
-            tpRes.federal.netBalance >= 0
-              ? `Refund ${formatCurrency(tpRes.federal.refundLine48400)}`
-              : `Owing ${formatCurrency(tpRes.federal.balanceOwingLine48500)}`
-          }`}
-          lines={tpRes.federal.lines}
-          query={search}
-          hideZeros={hideZeros}
-        />
-      )}
+      {/* Line-by-Line Finalized Values (blurred behind $4.99 paywall banner until unlocked) */}
+      <div className="relative">
+        {!isExportUnlocked && (
+          <div className="no-print sticky top-24 z-10 mx-auto mb-[-180px] flex max-w-md flex-col items-center rounded-2xl border border-indigo-200 bg-white/95 p-6 text-center shadow-xl backdrop-blur-sm">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200">
+              <Lock className="h-5 w-5" />
+            </div>
+            <h3 className="mt-3 text-base font-bold text-slate-900">
+              Unlock Finalized Line-by-Line Values
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              Unlock every official CRA T1, ON428, and Revenu Québec TP-1 line value plus fillable
+              PDF exports for <strong className="text-slate-900">$4.99 CAD</strong>.
+            </p>
+            <button
+              type="button"
+              onClick={onRequestUnlock}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Unlock Full Return — $4.99
+            </button>
+          </div>
+        )}
 
-      {/* Ontario ON428 */}
-      {(formFilter === 'all' || formFilter === 'provincial') && tpRes.ontario && (
-        <LineTableCard
-          title={`Ontario Form ON428 (${result.taxYear})`}
-          subtitle={`Total Ontario Tax carried to CRA Line 42800: ${formatCurrency(tpRes.ontario.totalOntarioTax)}`}
-          lines={tpRes.ontario.lines}
-          query={search}
-          hideZeros={hideZeros}
-        />
-      )}
-
-      {/* Revenu Québec TP-1 */}
-      {(formFilter === 'all' || formFilter === 'provincial') && tpRes.quebec && (
-        <LineTableCard
-          title={`Revenu Québec TP-1 (${result.taxYear})`}
-          subtitle={`Net Balance: ${
-            tpRes.quebec.netBalance >= 0
-              ? `Refund ${formatCurrency(tpRes.quebec.refundLine474)}`
-              : `Owing ${formatCurrency(tpRes.quebec.balanceOwingLine479)}`
+        <div
+          className={`space-y-6 transition ${
+            !isExportUnlocked ? 'pointer-events-none select-none opacity-65 blur-md' : ''
           }`}
-          lines={tpRes.quebec.lines}
-          query={search}
-          hideZeros={hideZeros}
-        />
-      )}
+          aria-hidden={!isExportUnlocked}
+        >
+          {/* CRA T1 General */}
+          {(formFilter === 'all' || formFilter === 'federal') && (
+            <LineTableCard
+              title={`Federal CRA T1 General (${result.taxYear})`}
+              subtitle={`${tpInput.name || 'Taxpayer'} · Net Balance: ${
+                tpRes.federal.netBalance >= 0
+                  ? `Refund ${formatCurrency(tpRes.federal.refundLine48400)}`
+                  : `Owing ${formatCurrency(tpRes.federal.balanceOwingLine48500)}`
+              }`}
+              lines={tpRes.federal.lines}
+              query={search}
+              hideZeros={hideZeros}
+            />
+          )}
+
+          {/* Ontario ON428 */}
+          {(formFilter === 'all' || formFilter === 'provincial') && tpRes.ontario && (
+            <LineTableCard
+              title={`Ontario Form ON428 (${result.taxYear})`}
+              subtitle={`Total Ontario Tax carried to CRA Line 42800: ${formatCurrency(tpRes.ontario.totalOntarioTax)}`}
+              lines={tpRes.ontario.lines}
+              query={search}
+              hideZeros={hideZeros}
+            />
+          )}
+
+          {/* Revenu Québec TP-1 */}
+          {(formFilter === 'all' || formFilter === 'provincial') && tpRes.quebec && (
+            <LineTableCard
+              title={`Revenu Québec TP-1 (${result.taxYear})`}
+              subtitle={`Net Balance: ${
+                tpRes.quebec.netBalance >= 0
+                  ? `Refund ${formatCurrency(tpRes.quebec.refundLine474)}`
+                  : `Owing ${formatCurrency(tpRes.quebec.balanceOwingLine479)}`
+              }`}
+              lines={tpRes.quebec.lines}
+              query={search}
+              hideZeros={hideZeros}
+            />
+          )}
+        </div>
+      </div>
 
       {/* Explicit Print Disclaimer */}
       <div className="print-table-group rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[11px] leading-relaxed text-slate-600">

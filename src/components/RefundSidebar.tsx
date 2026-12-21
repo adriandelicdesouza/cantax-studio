@@ -1,16 +1,20 @@
-import { ArrowLeftRight, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, Lock, TrendingDown, TrendingUp } from 'lucide-react';
 import type { HouseholdInput, HouseholdReturnResult } from '../engine';
 import { formatCurrency, formatPercent, getScenarioMeta } from '../utils/format';
 
 interface RefundSidebarProps {
   household: HouseholdInput;
   result: HouseholdReturnResult;
+  isExportUnlocked: boolean;
+  onRequestUnlock: () => void;
   onJumpToCrossProvince: () => void;
 }
 
 export function RefundSidebar({
   household,
   result,
+  isExportUnlocked,
+  onRequestUnlock,
   onJumpToCrossProvince,
 }: RefundSidebarProps) {
   const isRefund = result.combinedNetBalance >= 0;
@@ -36,12 +40,32 @@ export function RefundSidebar({
     <aside className="no-print space-y-4 lg:sticky lg:top-20">
       {/* Net Refund / Balance Owing Hero */}
       <div
-        className={`rounded-2xl border p-5 shadow-sm ${
+        className={`relative overflow-hidden rounded-2xl border p-5 shadow-sm ${
           isRefund
             ? 'border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-white'
             : 'border-rose-200 bg-gradient-to-br from-rose-50 via-white to-white'
         }`}
       >
+        {!isExportUnlocked && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/75 p-4 text-center backdrop-blur-[2px]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200">
+              <Lock className="h-4 w-4" />
+            </div>
+            <div className="mt-2 text-xs font-bold text-slate-900">Finalized Results Locked</div>
+            <p className="mt-0.5 text-[11px] text-slate-600">
+              Unlock your exact refund &amp; tax breakdown for <strong>$4.99</strong>
+            </p>
+            <button
+              type="button"
+              onClick={onRequestUnlock}
+              className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-indigo-700"
+            >
+              Unlock — $4.99
+            </button>
+          </div>
+        )}
+
+        <div className={!isExportUnlocked ? 'pointer-events-none select-none blur-sm' : ''}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
             {household.filingMode === 'coupled' ? 'Combined Net Balance' : 'Estimated Net Balance'}
@@ -117,6 +141,7 @@ export function RefundSidebar({
               )}
             </>
           )}
+        </div>
         </div>
       </div>
 

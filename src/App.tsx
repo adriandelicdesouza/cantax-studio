@@ -80,12 +80,6 @@ export default function App() {
   }, [household]);
 
   useEffect(() => {
-    if (activeStep === 'confirm' && !isExportUnlocked) {
-      setPaywallOpen(true);
-    }
-  }, [activeStep, isExportUnlocked]);
-
-  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 4000);
     return () => window.clearTimeout(timer);
@@ -408,6 +402,8 @@ export default function App() {
             <RefundSidebar
               household={household}
               result={result}
+              isExportUnlocked={isExportUnlocked}
+              onRequestUnlock={() => setPaywallOpen(true)}
               onJumpToCrossProvince={() => setActiveStep('cross-province')}
             />
           </div>
