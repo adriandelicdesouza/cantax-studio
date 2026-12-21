@@ -11,7 +11,6 @@ import {
 interface ProfileStepProps {
   household: HouseholdInput;
   onUpdateTaxpayer: (who: 'primary' | 'spouse', patch: Partial<TaxpayerInput>) => void;
-  onSwitchToCoupled?: () => void;
 }
 
 const MARITAL_OPTIONS: { value: MaritalStatus; label: string }[] = [
@@ -28,14 +27,12 @@ function TaxpayerProfileCard({
   taxpayer,
   taxYear,
   filingMode,
-  onSwitchToCoupled,
   onChange,
 }: {
   title: string;
   taxpayer: TaxpayerInput;
   taxYear: number;
   filingMode?: 'individual' | 'coupled';
-  onSwitchToCoupled?: () => void;
   onChange: (patch: Partial<TaxpayerInput>) => void;
 }) {
   const hasValidBirthYear = taxpayer.birthYear >= 1900 && taxpayer.birthYear <= taxYear;
@@ -263,23 +260,15 @@ function TaxpayerProfileCard({
 
       {/* Adaptive T1 Follow-ups */}
       {filingMode === 'individual' &&
-        (taxpayer.maritalStatus === 'married' || taxpayer.maritalStatus === 'common_law') &&
-        onSwitchToCoupled && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 shrink-0 text-indigo-600" />
-              <span>
-                You selected <strong>{taxpayer.maritalStatus === 'common_law' ? 'Common-Law' : 'Married'}</strong> — want to include your
-                spouse&apos;s return for pension splitting &amp; credit optimization?
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={onSwitchToCoupled}
-              className="rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-indigo-700"
-            >
-              Switch to Coupled Filing
-            </button>
+        (taxpayer.maritalStatus === 'married' || taxpayer.maritalStatus === 'common_law') && (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
+            <Users className="h-4 w-4 shrink-0 text-indigo-600" />
+            <span>
+              You selected{' '}
+              <strong>{taxpayer.maritalStatus === 'common_law' ? 'Common-Law' : 'Married'}</strong>{' '}
+              — if you want to file jointly with your spouse, return to the <strong>Start</strong>{' '}
+              page to select <strong>Coupled</strong> filing before starting.
+            </span>
           </div>
         )}
 
@@ -811,7 +800,7 @@ function TaxpayerProfileCard({
   );
 }
 
-export function ProfileStep({ household, onUpdateTaxpayer, onSwitchToCoupled }: ProfileStepProps) {
+export function ProfileStep({ household, onUpdateTaxpayer }: ProfileStepProps) {
   return (
     <div className="space-y-5">
       <div>
@@ -841,7 +830,6 @@ export function ProfileStep({ household, onUpdateTaxpayer, onSwitchToCoupled }: 
         taxpayer={household.primary}
         taxYear={household.taxYear}
         filingMode={household.filingMode}
-        onSwitchToCoupled={onSwitchToCoupled}
         onChange={(patch) => onUpdateTaxpayer('primary', patch)}
       />
 

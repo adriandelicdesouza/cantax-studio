@@ -185,6 +185,25 @@ function sanitizeTaxpayer(raw: unknown): TaxpayerInput {
     currentProvince: str(r.currentProvince, '') || undefined,
     residenceProvince: province,
     maritalStatus,
+    maritalStatusChanged: typeof r.maritalStatusChanged === 'boolean' ? r.maritalStatusChanged : undefined,
+    maritalStatusChangeDate: str(r.maritalStatusChangeDate, '') || undefined,
+    canadianCitizen: typeof r.canadianCitizen === 'boolean' ? r.canadianCitizen : undefined,
+    electionsCanadaConsent:
+      typeof r.electionsCanadaConsent === 'boolean' ? r.electionsCanadaConsent : undefined,
+    residencyStatusChanged:
+      typeof r.residencyStatusChanged === 'boolean' ? r.residencyStatusChanged : undefined,
+    residencyChangeDate: str(r.residencyChangeDate, '') || undefined,
+    residencyChangeType:
+      r.residencyChangeType === 'immigrated' || r.residencyChangeType === 'emigrated'
+        ? r.residencyChangeType
+        : undefined,
+    foreignPropertyOver100k:
+      typeof r.foreignPropertyOver100k === 'boolean' ? r.foreignPropertyOver100k : undefined,
+    soldPrincipalResidence:
+      typeof r.soldPrincipalResidence === 'boolean' ? r.soldPrincipalResidence : undefined,
+    deceasedTaxpayer: typeof r.deceasedTaxpayer === 'boolean' ? r.deceasedTaxpayer : undefined,
+    deceasedDate: str(r.deceasedDate, '') || undefined,
+    craOnlineMail: typeof r.craOnlineMail === 'boolean' ? r.craOnlineMail : undefined,
     t4Slips,
     t4aSlips,
     t5Slips,
@@ -198,6 +217,7 @@ function sanitizeTaxpayer(raw: unknown): TaxpayerInput {
     movingExpenses: num(r.movingExpenses),
     carryingCharges: num(r.carryingCharges),
     otherDeductions: num(r.otherDeductions),
+    wageLossReplacementContributions: num(r.wageLossReplacementContributions, 0) || undefined,
     eligibleTuition: num(r.eligibleTuition),
     medicalExpenses: num(r.medicalExpenses),
     charitableDonations: num(r.charitableDonations),

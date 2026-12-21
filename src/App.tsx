@@ -16,7 +16,6 @@ import {
   applyParsedDocumentsToHousehold,
   calculateHouseholdReturn,
   createBlankHousehold,
-  getPresetById,
   getTaxpayerNameParts,
   type HouseholdInput,
   type OptimizationSettings,
@@ -39,7 +38,6 @@ import {
   STORAGE_KEY,
   exportHouseholdJson,
   loadHouseholdState,
-  parseImportedHouseholdJson,
   saveHouseholdState,
 } from './utils/storage';
 
@@ -93,22 +91,10 @@ function isTaxpayerProfileComplete(tp: TaxpayerInput): boolean {
   return true;
 }
 
-const DEFAULT_DEMO_T1_ANSWERS: Partial<TaxpayerInput> = {
-  canadianCitizen: true,
-  electionsCanadaConsent: true,
-  maritalStatusChanged: false,
-  residencyStatusChanged: false,
-  foreignPropertyOver100k: false,
-  soldPrincipalResidence: false,
-  deceasedTaxpayer: false,
-  craOnlineMail: true,
-};
-
 export default function App() {
   const [household, setHousehold] = useState<HouseholdInput>(() => loadHouseholdState());
   const [previousHousehold, setPreviousHousehold] = useState<HouseholdInput | null>(null);
   const [recentImportResults, setRecentImportResults] = useState<ParsedDocumentResult[]>([]);
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('blank');
   const [activeStep, setActiveStep] = useState<StepId>('welcome');
   const [maxReachedStepIdx, setMaxReachedStepIdx] = useState<number>(0);
   const [legalModalTab, setLegalModalTab] = useState<LegalModalTab | null>(null);
@@ -127,7 +113,6 @@ export default function App() {
   const result = useMemo(() => calculateHouseholdReturn(household), [household]);
 
   const handleUpdateTaxpayer = (who: 'primary' | 'spouse', patch: Partial<TaxpayerInput>) => {
-    setSelectedPresetId('custom');
     setHousehold((prev) => ({
       ...prev,
       [who]: { ...prev[who], ...patch },
@@ -142,27 +127,6 @@ export default function App() {
     setHousehold((prev) => ({ ...prev, filingMode }));
   };
 
-  const handleSelectPreset = (presetId: string) => {
-    if (presetId === 'custom' || presetId === 'blank') return;
-    const loaded = getPresetById(presetId);
-    loaded.primary = { ...DEFAULT_DEMO_T1_ANSWERS, ...loaded.primary };
-    loaded.spouse = { ...DEFAULT_DEMO_T1_ANSWERS, ...loaded.spouse };
-    setHousehold(loaded);
-    setSelectedPresetId(presetId);
-    setMaxReachedStepIdx(BASE_STEPS.length - 1);
-    setToast({ tone: 'info', message: `Loaded demo scenario (${loaded.taxYear}).` });
-  };
-
-  const handleResetBlank = () => {
-    setPreviousHousehold(household);
-    setHousehold(createBlankHousehold());
-    setRecentImportResults([]);
-    setSelectedPresetId('blank');
-    setMaxReachedStepIdx(1);
-    setActiveStep('profile');
-    setToast({ tone: 'info', message: 'Reset to a blank return.' });
-  };
-
   const handleEraseLocalData = () => {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -173,7 +137,6 @@ export default function App() {
     setPreviousHousehold(null);
     setRecentImportResults([]);
     setHousehold(createBlankHousehold());
-    setSelectedPresetId('blank');
     setMaxReachedStepIdx(0);
     setActiveStep('welcome');
     setToast({
@@ -190,7 +153,6 @@ export default function App() {
     setHousehold((prev) =>
       applyParsedDocumentsToHousehold(prev, docs, target, { updateTaxYear: true })
     );
-    setSelectedPresetId('custom');
     setToast({
       tone: 'info',
       message: `Autofilled ${docs.length} document${docs.length > 1 ? 's' : ''} into CanTax Studio.`,
@@ -207,18 +169,6 @@ export default function App() {
   const handleApplyOptimization = (opt: OptimizationSettings) => {
     setHousehold((prev) => ({ ...prev, optimization: opt }));
     setToast({ tone: 'info', message: 'Applied optimal spousal tax strategy.' });
-  };
-
-  const handleImportJson = (raw: string) => {
-    const parsed = parseImportedHouseholdJson(raw);
-    if (!parsed.ok) {
-      setToast({ tone: 'error', message: parsed.error });
-      return;
-    }
-    setHousehold(parsed.data);
-    setSelectedPresetId('custom');
-    setMaxReachedStepIdx(BASE_STEPS.length - 1);
-    setToast({ tone: 'info', message: 'Imported JSON tax return successfully.' });
   };
 
   const handlePrint = () => {
@@ -280,15 +230,8 @@ export default function App() {
       {!isWelcome && (
         <Header
           household={household}
-          selectedPresetId={selectedPresetId}
-          onChangeTaxYear={handleChangeTaxYear}
-          onChangeFilingMode={handleChangeFilingMode}
-          onSelectPreset={handleSelectPreset}
-          onResetBlank={handleResetBlank}
-          onExportJson={() => exportHouseholdJson(household)}
-          onImportJson={handleImportJson}
-          onPrint={handlePrint}
           onOpenPrivacyInfo={() => setLegalModalTab('how-it-works')}
+          onBackToStart={() => setActiveStep('welcome')}
         />
       )}
 
@@ -381,14 +324,6 @@ export default function App() {
             })}
           </ol>
         </div>
-
-        {/* Continuous flow progress track */}
-        <div className="h-0.5 w-full bg-slate-100">
-          <div
-            className="h-full bg-gradient-to-r from-emerald-500 via-indigo-500 to-indigo-600 transition-all duration-300"
-            style={{ width: `${((currentStepIdx + 1) / visibleSteps.length) * 100}%` }}
-          />
-        </div>
       </nav>
       )}
 
@@ -441,7 +376,6 @@ export default function App() {
               <ProfileStep
                 household={household}
                 onUpdateTaxpayer={handleUpdateTaxpayer}
-                onSwitchToCoupled={() => handleChangeFilingMode('coupled')}
               />
             )}
             {activeStep === 'slips' && (

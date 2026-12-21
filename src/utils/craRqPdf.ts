@@ -324,11 +324,11 @@ function stampCraPage1Identity(
       taxpayer.birthDay && taxpayer.birthDay >= 1 && taxpayer.birthDay <= 31
         ? String(taxpayer.birthDay).padStart(2, '0')
         : '';
-    const startX = idCoords.dob.x - 19;
-    const y = idCoords.dob.y - 25;
-    drawComb(page, fontBold, yrStr, startX, y, 11.9, 9.5);
-    if (moStr) drawComb(page, fontBold, moStr, startX + 4 * 11.9 + 1, y, 11.9, 9.5);
-    if (dyStr) drawComb(page, fontBold, dyStr, startX + 6 * 11.9 + 2, y, 11.9, 9.5);
+    const startX = 336.3;
+    const y = 532.0;
+    drawComb(page, fontBold, yrStr, startX, y, 12.0, 9.5);
+    if (moStr) drawComb(page, fontBold, moStr, startX + 4 * 12.0, y, 12.0, 9.5);
+    if (dyStr) drawComb(page, fontBold, dyStr, startX + 6 * 12.0, y, 12.0, 9.5);
   }
 
   // Marital status checkbox X
@@ -446,11 +446,22 @@ export async function generateCraT1Pdf(
     );
   }
 
-  // Page 8 Telephone number if provided
-  if (coords?.extra.phone && taxpayer.phone?.trim() && pages[coords.extra.phone.p]) {
-    pages[coords.extra.phone.p].drawText(sanitizePdfText(taxpayer.phone.trim().slice(0, 24)), {
-      x: coords.extra.phone.x + 84,
-      y: coords.extra.phone.y,
+  // Page 8 Telephone number & Date at bottom of T1
+  if (coords?.extra.phone && pages[coords.extra.phone.p]) {
+    const p8 = pages[coords.extra.phone.p];
+    if (taxpayer.phone?.trim()) {
+      p8.drawText(sanitizePdfText(taxpayer.phone.trim().slice(0, 24)), {
+        x: 120,
+        y: coords.extra.phone.y,
+        size: 9,
+        font: fontBold,
+        color: COLOR_STAMP_INK,
+      });
+    }
+    const todayStr = new Date().toISOString().slice(0, 10);
+    p8.drawText(todayStr, {
+      x: 64,
+      y: formId === '5005-r' ? 218.5 : 191.5,
       size: 9,
       font: fontBold,
       color: COLOR_STAMP_INK,
@@ -497,6 +508,9 @@ export async function generateCraT1Pdf(
       ['40600', fed.basicFederalTaxLine42900],
       ['41700', fed.basicFederalTaxLine42900],
     ];
+    if (formId === '5006-r' && fed.refundLine48400 > 0) {
+      extras.push(['46600', fed.refundLine48400]);
+    }
     for (const [lineCode, amount] of extras) {
       if (amount <= 0) continue;
       const loc = coords.lines[lineCode];
@@ -504,26 +518,63 @@ export async function generateCraT1Pdf(
         stampCraDollarCents(pages[loc.p], fontBold, loc, amount);
       }
     }
+
+    // Stamp Step 5 & Step 6 equals/totals boxes (2-3 digit step numbers not in 5-digit line map)
+    const taxable = fed.taxableIncomeLine26000;
+    const bracketX =
+      taxable <= 57375
+        ? 116.1
+        : taxable <= 114750
+          ? 203.1
+          : taxable <= 177882
+            ? 290.1
+            : taxable <= 253414
+              ? 377.1
+              : 464.1;
+    if (pages[4] && taxable > 0) {
+      stampCraDollarCents(pages[4], fontBold, { x: bracketX, y: 412.8 }, taxable);
+      stampCraDollarCents(pages[4], fontBold, { x: bracketX, y: 321.2 }, fed.grossFederalTax);
+    }
+    if (pages[5] && creditsBaseSum > 0) {
+      stampCraDollarCents(pages[5], fontBold, { x: 464.1, y: 470.5 }, creditsBaseSum);
+      stampCraDollarCents(pages[5], fontBold, { x: 464.1, y: 403.0 }, creditsBaseSum);
+    }
+    if (pages[6] && fed.basicFederalTaxLine42900 > 0) {
+      stampCraDollarCents(pages[6], fontBold, { x: 464.1, y: 613.2 }, fed.basicFederalTaxLine42900);
+      stampCraDollarCents(pages[6], fontBold, { x: 464.1, y: 586.2 }, fed.basicFederalTaxLine42900);
+      stampCraDollarCents(pages[6], fontBold, { x: 464.1, y: 559.2 }, fed.basicFederalTaxLine42900);
+    }
+    if (pages[7]) {
+      const netStep167 = Math.abs(fed.netBalance);
+      if (netStep167 > 0) {
+        stampCraDollarCents(pages[7], fontBold, { x: 464.1, y: 440.2 }, netStep167);
+      }
+      if (formId === '5006-r' && fed.refundLine48400 > 0) {
+        stampCraDollarCents(pages[7], fontBold, { x: 464.1, y: 338.3 }, fed.refundLine48400);
+      }
+    }
   }
 
   // Stamp CRA T1 Page 2 declarations (Elections Canada & Foreign Property Line 26600)
   if (pages[1]) {
     const page2 = pages[1];
+    const noX = formId === '5005-r' ? 555 : 552;
+    const foreignY = formId === '5005-r' ? 326.5 : 340.0;
     const markYesNo = (val: boolean | undefined, y: number) => {
       if (typeof val !== 'boolean') return;
       page2.drawText('X', {
-        x: val ? 504 : 552,
+        x: val ? 504 : noX,
         y,
         size: 10,
         font: fontBold,
         color: COLOR_STAMP_INK,
       });
     };
-    markYesNo(taxpayer.canadianCitizen, 665);
+    markYesNo(taxpayer.canadianCitizen, 665.5);
     if (taxpayer.canadianCitizen === true) {
-      markYesNo(taxpayer.electionsCanadaConsent, 626);
+      markYesNo(taxpayer.electionsCanadaConsent, 626.5);
     }
-    markYesNo(taxpayer.foreignPropertyOver100k, 340);
+    markYesNo(taxpayer.foreignPropertyOver100k, foreignY);
   }
 
   return doc.save();
@@ -1097,38 +1148,57 @@ function groupLinesToSections(lines: LineItem[], prefix: string): FormSection[] 
   return Array.from(map.values());
 }
 
-const TP1_25F_LINE_COORDS: Record<string, { p: number; x: number; y: number }> = {
-  '101': { p: 1, x: 515, y: 442 },
-  '107': { p: 1, x: 515, y: 390 },
-  '128': { p: 1, x: 515, y: 278 },
-  '130': { p: 1, x: 515, y: 266 },
-  '139': { p: 1, x: 515, y: 214 },
-  '154': { p: 1, x: 515, y: 134 },
-  '199': { p: 1, x: 515, y: 109 },
-  '205': { p: 2, x: 400, y: 695 },
-  '214': { p: 2, x: 400, y: 638 },
-  '231': { p: 2, x: 400, y: 561 },
-  '248': { p: 2, x: 400, y: 436 },
-  '250': { p: 2, x: 400, y: 420 },
-  '275': { p: 2, x: 515, y: 349 },
-  '299': { p: 2, x: 515, y: 140 },
-  '350': { p: 3, x: 515, y: 720 },
-  '395': { p: 3, x: 515, y: 443 },
-  '399': { p: 3, x: 515, y: 340 },
-  '413': { p: 3, x: 515, y: 226 },
-  '422': { p: 3, x: 400, y: 168 },
-  '430': { p: 3, x: 515, y: 131 },
-  '431': { p: 3, x: 515, y: 119 },
-  '439': { p: 4, x: 515, y: 651 },
-  '447': { p: 4, x: 515, y: 571 },
-  '450': { p: 4, x: 515, y: 559 },
-  '451': { p: 4, x: 400, y: 519 },
-  '454': { p: 4, x: 400, y: 446 },
-  '462': { p: 4, x: 400, y: 357 },
-  '470': { p: 4, x: 515, y: 287 },
-  '474': { p: 4, x: 235, y: 244 },
-  '475': { p: 4, x: 515, y: 244 },
-  '479': { p: 4, x: 515, y: 199 },
+const TP1_25F_LINE_COORDS: Record<string, { p: number; x: number; y: number }[]> = {
+  '101': [{ p: 1, x: 515, y: 441.5 }],
+  '107': [{ p: 1, x: 515, y: 390.0 }],
+  '122': [{ p: 1, x: 515, y: 329.4 }],
+  '123': [{ p: 1, x: 515, y: 317.3 }],
+  '128': [{ p: 1, x: 515, y: 277.9 }],
+  '130': [{ p: 1, x: 515, y: 265.8 }],
+  '139': [{ p: 1, x: 515, y: 214.3 }],
+  '154': [{ p: 1, x: 515, y: 133.6 }],
+  '199': [
+    { p: 1, x: 515, y: 109.3 },
+    { p: 2, x: 515, y: 718.8 },
+  ],
+  '201': [{ p: 2, x: 400, y: 706.6 }],
+  '205': [{ p: 2, x: 400, y: 694.5 }],
+  '214': [{ p: 2, x: 400, y: 638.0 }],
+  '215': [{ p: 2, x: 400, y: 625.9 }],
+  '231': [{ p: 2, x: 400, y: 561.3 }],
+  '248': [{ p: 2, x: 400, y: 435.9 }],
+  '250': [{ p: 2, x: 400, y: 419.9 }],
+  '256': [{ p: 2, x: 515, y: 383.2 }],
+  '275': [{ p: 2, x: 515, y: 348.7 }],
+  '279': [{ p: 2, x: 515, y: 285.6 }],
+  '299': [{ p: 2, x: 515, y: 140.0 }],
+  // Note: Line 350 ($18,571.00) is pre-printed on tp1-25f.pdf Page 4 — do not over-stamp it
+  '361': [{ p: 3, x: 515, y: 683.4 }],
+  '381': [{ p: 3, x: 400, y: 578.5 }],
+  '395': [{ p: 3, x: 515, y: 442.8 }],
+  '396': [{ p: 3, x: 515, y: 430.7 }],
+  '399': [{ p: 3, x: 515, y: 340.4 }],
+  '401': [{ p: 3, x: 515, y: 288.3 }],
+  '413': [{ p: 3, x: 515, y: 225.9 }],
+  '415': [{ p: 3, x: 400, y: 189.9 }],
+  '422': [{ p: 3, x: 400, y: 167.5 }],
+  '430': [{ p: 3, x: 515, y: 131.2 }],
+  '431': [{ p: 3, x: 515, y: 119.0 }],
+  '432': [
+    { p: 3, x: 515, y: 96.7 },
+    { p: 4, x: 515, y: 723.6 },
+  ],
+  '439': [{ p: 4, x: 515, y: 650.8 }],
+  '447': [{ p: 4, x: 515, y: 571.0 }],
+  '450': [{ p: 4, x: 515, y: 558.6 }],
+  '451': [{ p: 4, x: 400, y: 518.8 }],
+  '454': [{ p: 4, x: 400, y: 446.0 }],
+  '462': [{ p: 4, x: 400, y: 357.3 }],
+  '470': [{ p: 4, x: 515, y: 287.5 }],
+  '474': [{ p: 4, x: 235, y: 243.8 }],
+  '475': [{ p: 4, x: 515, y: 243.8 }],
+  '478': [{ p: 4, x: 235, y: 199.3 }],
+  '479': [{ p: 4, x: 515, y: 199.3 }],
 };
 
 export async function generateQuebecTP1Pdf(
@@ -1185,17 +1255,19 @@ export async function generateQuebecTP1Pdf(
           color: COLOR_STAMP_INK,
         });
       }
-      const dobYear = taxpayer.birthYear ? String(taxpayer.birthYear) : '';
-      const dobMonth = taxpayer.birthMonth ? String(taxpayer.birthMonth).padStart(2, '0') : '';
-      const dobDay = taxpayer.birthDay ? String(taxpayer.birthDay).padStart(2, '0') : '';
+      const dobYear = taxpayer.birthYear >= 1900 ? String(taxpayer.birthYear).padStart(4, '0') : '';
+      const dobMonth =
+        taxpayer.birthMonth && taxpayer.birthMonth >= 1 && taxpayer.birthMonth <= 12
+          ? String(taxpayer.birthMonth).padStart(2, '0')
+          : '';
+      const dobDay =
+        taxpayer.birthDay && taxpayer.birthDay >= 1 && taxpayer.birthDay <= 31
+          ? String(taxpayer.birthDay).padStart(2, '0')
+          : '';
       if (dobYear) {
-        p1.drawText([dobYear, dobMonth, dobDay].filter(Boolean).join('-'), {
-          x: 186,
-          y: 549,
-          size: 9.5,
-          font: fontBold,
-          color: COLOR_STAMP_INK,
-        });
+        drawComb(p1, fontBold, dobYear, 189.5, 549, 12.0, 9.5);
+        if (dobMonth) drawComb(p1, fontBold, dobMonth, 189.5 + 4 * 12.0, 549, 12.0, 9.5);
+        if (dobDay) drawComb(p1, fontBold, dobDay, 189.5 + 6 * 12.0, 549, 12.0, 9.5);
       }
       if (taxpayer.mailingAddress?.trim()) {
         p1.drawText(sanitizePdfText(taxpayer.mailingAddress.trim().slice(0, 44)), {
@@ -1215,39 +1287,45 @@ export async function generateQuebecTP1Pdf(
           color: COLOR_STAMP_INK,
         });
       }
-      const mailProv = taxpayer.mailingProvince?.trim() || taxpayer.residenceProvince;
+      const mailProv = (taxpayer.mailingProvince?.trim() || taxpayer.residenceProvince).slice(0, 2).toUpperCase();
       if (mailProv) {
-        p1.drawText(sanitizePdfText(mailProv), {
-          x: 446,
-          y: 428,
-          size: 9,
-          font: fontBold,
-          color: COLOR_STAMP_INK,
-        });
+        drawComb(p1, fontBold, mailProv, 449.5, 428, 12.0, 9.0);
       }
-      if (taxpayer.postalCode?.trim()) {
-        p1.drawText(sanitizePdfText(taxpayer.postalCode.trim()), {
-          x: 500,
-          y: 428,
-          size: 9,
-          font: fontBold,
-          color: COLOR_STAMP_INK,
-        });
+      const cleanPostal = (taxpayer.postalCode ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
+      if (cleanPostal) {
+        drawComb(p1, fontBold, cleanPostal, 503.5, 428, 12.0, 9.0);
       }
     }
 
     if (result.quebec) {
-      for (const item of result.quebec.lines) {
-        if (item.amount === 0) continue;
-        const loc = TP1_25F_LINE_COORDS[item.line];
-        if (loc && pages[loc.p]) {
-          pages[loc.p].drawText(fmtAmount(item.amount), {
-            x: loc.x,
-            y: loc.y,
-            size: 8.5,
-            font: fontBold,
-            color: COLOR_STAMP_INK,
-          });
+      const qc = result.quebec;
+      const lineValues = new Map<string, number>();
+      for (const item of qc.lines) {
+        if (item.amount !== 0) lineValues.set(item.line, item.amount);
+      }
+      // Also populate TP-1 equals/totals lines
+      const totalDeductions = Math.max(0, qc.totalIncomeLine199 - qc.netIncomeLine275);
+      if (totalDeductions > 0) lineValues.set('256', totalDeductions);
+      if (qc.netIncomeLine275 > 0) lineValues.set('279', qc.netIncomeLine275);
+      if (qc.taxAfterCredits > 0) lineValues.set('430', qc.taxAfterCredits);
+      const totalCreditsWithheld = qc.taxWithheldLine451 + qc.taxTransferredLine454;
+      if (totalCreditsWithheld > 0) lineValues.set('470', totalCreditsWithheld);
+      if (qc.refundLine474 > 0) lineValues.set('478', qc.refundLine474);
+      if (qc.balanceOwingLine479 > 0) lineValues.set('475', qc.balanceOwingLine479);
+
+      for (const [lineCode, amount] of lineValues.entries()) {
+        const locs = TP1_25F_LINE_COORDS[lineCode];
+        if (!locs) continue;
+        for (const loc of locs) {
+          if (pages[loc.p]) {
+            pages[loc.p].drawText(fmtAmount(amount), {
+              x: loc.x,
+              y: loc.y,
+              size: 8.5,
+              font: fontBold,
+              color: COLOR_STAMP_INK,
+            });
+          }
         }
       }
     }
