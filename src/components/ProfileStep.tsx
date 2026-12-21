@@ -435,10 +435,11 @@ function TaxpayerProfileCard({
       {/* Comprehensive CRA T1 General Questionnaire (Pages 1-2, Dynamic Follow-ups) */}
       <div className="mt-5 border-t border-slate-100 pt-4">
         <div className="text-xs font-bold tracking-wider text-slate-600 uppercase">
-          CRA T1 General Questionnaire (Pages 1–2)
+          CRA T1 General Questionnaire (Pages 1–2) <span className="text-rose-500">*</span>
         </div>
         <p className="mt-0.5 text-[11px] text-slate-500">
-          Answering Yes reveals any required follow-up dates, declarations, or forms.
+          Answer all items below to continue. Answering Yes reveals any required follow-up dates,
+          declarations, or forms.
         </p>
 
         <div className="mt-3 space-y-2.5 text-xs">
@@ -609,7 +610,7 @@ function TaxpayerProfileCard({
                   const hasDiff =
                     Boolean(taxpayer.currentProvince?.trim()) &&
                     taxpayer.currentProvince !== taxpayer.residenceProvince;
-                  const active = ans === 'yes' ? hasDiff : taxpayer.currentProvince === taxpayer.residenceProvince;
+                  const active = ans === 'yes' ? hasDiff : !hasDiff;
                   return (
                     <button
                       key={ans}

@@ -77,6 +77,33 @@ function hasFullName(tp: TaxpayerInput): boolean {
   return first.length > 0 && last.length > 0;
 }
 
+function isTaxpayerProfileComplete(tp: TaxpayerInput): boolean {
+  if (!hasFullName(tp)) return false;
+  if (typeof tp.canadianCitizen !== 'boolean') return false;
+  if (tp.canadianCitizen && typeof tp.electionsCanadaConsent !== 'boolean') return false;
+  if (typeof tp.maritalStatusChanged !== 'boolean') return false;
+  if (tp.maritalStatusChanged && !tp.maritalStatusChangeDate?.trim()) return false;
+  if (typeof tp.residencyStatusChanged !== 'boolean') return false;
+  if (tp.residencyStatusChanged && !tp.residencyChangeDate?.trim()) return false;
+  if (typeof tp.foreignPropertyOver100k !== 'boolean') return false;
+  if (typeof tp.soldPrincipalResidence !== 'boolean') return false;
+  if (typeof tp.deceasedTaxpayer !== 'boolean') return false;
+  if (tp.deceasedTaxpayer && !tp.deceasedDate?.trim()) return false;
+  if (typeof tp.craOnlineMail !== 'boolean') return false;
+  return true;
+}
+
+const DEFAULT_DEMO_T1_ANSWERS: Partial<TaxpayerInput> = {
+  canadianCitizen: true,
+  electionsCanadaConsent: true,
+  maritalStatusChanged: false,
+  residencyStatusChanged: false,
+  foreignPropertyOver100k: false,
+  soldPrincipalResidence: false,
+  deceasedTaxpayer: false,
+  craOnlineMail: true,
+};
+
 export default function App() {
   const [household, setHousehold] = useState<HouseholdInput>(() => loadHouseholdState());
   const [previousHousehold, setPreviousHousehold] = useState<HouseholdInput | null>(null);
@@ -118,6 +145,8 @@ export default function App() {
   const handleSelectPreset = (presetId: string) => {
     if (presetId === 'custom' || presetId === 'blank') return;
     const loaded = getPresetById(presetId);
+    loaded.primary = { ...DEFAULT_DEMO_T1_ANSWERS, ...loaded.primary };
+    loaded.spouse = { ...DEFAULT_DEMO_T1_ANSWERS, ...loaded.spouse };
     setHousehold(loaded);
     setSelectedPresetId(presetId);
     setMaxReachedStepIdx(BASE_STEPS.length - 1);
@@ -214,8 +243,8 @@ export default function App() {
   }, [isCrossProvinceRelevant]);
 
   const isProfileValid =
-    hasFullName(household.primary) &&
-    (household.filingMode !== 'coupled' || hasFullName(household.spouse));
+    isTaxpayerProfileComplete(household.primary) &&
+    (household.filingMode !== 'coupled' || isTaxpayerProfileComplete(household.spouse));
 
   useEffect(() => {
     if (activeStep === 'cross-province' && !isCrossProvinceRelevant) {
@@ -235,8 +264,8 @@ export default function App() {
         tone: 'error',
         message:
           household.filingMode === 'coupled'
-            ? 'Please enter First Name and Last Name for both taxpayers before continuing.'
-            : 'Please enter your First Name and Last Name before continuing.',
+            ? 'Please enter First & Last Name and answer all T1 questionnaire items for both taxpayers.'
+            : 'Please enter your First & Last Name and answer all T1 questionnaire items before continuing.',
       });
       return;
     }
@@ -467,9 +496,17 @@ export default function App() {
               </button>
               <button
                 type="button"
-                disabled={currentStepIdx >= visibleSteps.length - 1}
+                disabled={
+                  currentStepIdx >= visibleSteps.length - 1 ||
+                  (activeStep === 'profile' && !isProfileValid)
+                }
                 onClick={handleNextStep}
-                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                title={
+                  activeStep === 'profile' && !isProfileValid
+                    ? 'Complete your name and all T1 questionnaire items to continue'
+                    : undefined
+                }
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
               >
                 Next Step <ChevronRight className="h-4 w-4" />
               </button>
